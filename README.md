@@ -25,7 +25,7 @@ Execute `server/db/schema.sql` no PostgreSQL/Neon antes de iniciar a API. Para i
 ## Mercado Pago
 - Configure `MERCADOPAGO_ACCESS_TOKEN` somente no backend.
 - Configure `MERCADOPAGO_WEBHOOK_SECRET` com a chave secreta de Webhooks da mesma aplicação.
-- Cadastre a URL pública `/api/webhooks/mercadopago` na aplicação e habilite o evento **Planos e assinaturas**.
+- Cadastre a URL pública `/api/webhooks/mercadopago` na aplicação e habilite os eventos **Planos e assinaturas** e **Pagamentos** para reconciliar autorizações, renovações e cobranças.
 - O checkout é criado por `POST /api/subscriptions/checkout`; o retorno do checkout não ativa a conta. A API consulta a assinatura diretamente no Mercado Pago após validar o webhook.
 - Não use credenciais de teste em produção nem compartilhe tokens.
 
