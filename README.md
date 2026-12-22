@@ -13,8 +13,9 @@ Plataforma para criar cartões personalizados com mensagens, animações e compa
 1. Use Node.js 20 ou superior.
 2. Na raiz, execute `npm install`.
 3. Copie `server/.env.example` para `server/.env`.
-4. Preencha as credenciais locais; nunca publique o arquivo `.env`.
-5. Execute `npm run dev`.
+4. Preencha as credenciais locais; nunca publique arquivos `.env`.
+5. Para o frontend local, copie `client/.env.example` para `client/.env` apenas se precisar apontar para outra API; sem isso o Vite usa o proxy local.
+6. Execute `npm run dev`.
 
 Frontend: http://localhost:5173  
 API: http://localhost:3333/api/health
@@ -35,7 +36,7 @@ No Neon, execute `server/db/schema.sql` uma vez no banco correto antes de inicia
 - Configure `MERCADOPAGO_ACCESS_TOKEN` somente no backend.
 - Configure `MERCADOPAGO_WEBHOOK_SECRET` com a chave secreta de Webhooks da mesma aplicação.
 - Cadastre a URL pública `/api/webhooks/mercadopago` na aplicação e habilite os eventos **Planos e assinaturas** e **Pagamentos** para reconciliar autorizações, renovações e cobranças.
-- O checkout é criado por `POST /api/subscriptions/checkout`; o retorno do checkout não ativa a conta. A API consulta a assinatura diretamente no Mercado Pago após validar o webhook.
+- O checkout é criado por `POST /api/subscriptions/checkout`; o retorno do checkout não ativa a conta. O acesso é concedido somente após uma cobrança aprovada e permanece até o fim do período pago, inclusive quando a renovação é cancelada. A API consulta a assinatura diretamente no Mercado Pago após validar o webhook.
 - Não use credenciais de teste em produção nem compartilhe tokens.
 
 ## Endpoints principais
@@ -44,6 +45,7 @@ No Neon, execute `server/db/schema.sql` uma vez no banco correto antes de inicia
 - `GET /api/templates`, `GET /api/plans`
 - `POST /api/subscriptions/checkout`, `GET /api/subscriptions/me`, `POST /api/subscriptions/cancel`
 - `POST /api/webhooks/mercadopago`
+- `POST /api/admin/bootstrap` (ativação única do primeiro administrador)
 - `POST /api/media/signature`, `POST /api/cards`, `GET /api/cards/mine`, `GET /api/cards/shared/:token`
 - `GET /api/admin/overview`, `GET /api/admin/subscriptions`, `GET /api/admin/payments`, `GET/POST /api/admin/animations`, `PATCH /api/admin/animations/:id`, `POST /api/admin/media/signature`
 
