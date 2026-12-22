@@ -31,6 +31,8 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET
 });
 
+const publicAppUrl = () => String(process.env.PUBLIC_APP_URL || process.env.CLIENT_URL || '').replace(/\\/+$/, '');
+
 const isOwnCloudinaryUrl = value => {
   try {
     const url = new URL(String(value));
@@ -355,7 +357,7 @@ app.get('/api/plans', dbRequired, async (_req, res, next) => {
 app.get('/api/templates', dbRequired, async (req, res, next) => {
   try {
     const result = await pool.query(
-      'SELECT id,title,category,description,thumbnail_url,media_type,premium FROM animations WHERE active=TRUE ORDER BY category,title'
+      'SELECT id,title,category,description,media_url,thumbnail_url,media_type,premium FROM animations WHERE active=TRUE ORDER BY category,title'
     );
     res.json({ items: result.rows });
   } catch (error) { next(error); }
@@ -395,12 +397,16 @@ app.post('/api/cards', dbRequired, authenticate, activeSubscriber, async (req, r
     if (mediaUrl && (!isOwnCloudinaryUrl(mediaUrl) || !mediaType)) return res.status(400).json({ error: 'Mídia inválida. Envie uma imagem ou vídeo pelo upload da plataforma.' });
     if (audioUrl && !isOwnCloudinaryUrl(audioUrl)) return res.status(400).json({ error: 'Áudio inválido. Envie o arquivo pelo upload da plataforma.' });
     if (!message || message.length > 3000) return res.status(400).json({ error: 'A mensagem deve ter entre 1 e 3000 caracteres.' });
+    if (animationId) {
+      const animation = await pool.query('SELECT 1 FROM animations WHERE id=$1 AND active=TRUE', [animationId]);
+      if (!animation.rowCount) return res.status(404).json({ error: 'Este modelo não está disponível no catálogo.' });
+    }
     const token = crypto.randomUUID();
     const result = await pool.query(
       'INSERT INTO cards(user_id,animation_id,recipient_name,sender_name,message,settings,share_token,uploaded_media_url,uploaded_media_type,uploaded_audio_url) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id,share_token,created_at',
       [req.auth.sub, animationId, recipient, sender, message, JSON.stringify(req.body.settings || {}), token, mediaUrl, mediaType, audioUrl || (mediaType === 'audio' ? mediaUrl : null)]
     );
-    res.status(201).json({ card: result.rows[0], shareUrl: `${process.env.PUBLIC_APP_URL || process.env.CLIENT_URL || ''}/surpresa/${token}` });
+    res.status(201).json({ card: result.rows[0], shareUrl: `${publicAppUrl()}/surpresa/${token}` });
   } catch (error) { next(error); }
 });
 
@@ -411,7 +417,7 @@ app.get('/api/cards/mine', dbRequired, authenticate, async (req, res, next) => {
        FROM cards WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100`,
       [req.auth.sub]
     );
-    const baseUrl = process.env.PUBLIC_APP_URL || process.env.CLIENT_URL || '';
+    const baseUrl = publicAppUrl();
     res.json({ items: result.rows.map(card => ({ ...card, shareUrl: `${baseUrl}/surpresa/${card.share_token}` })) });
   } catch (error) { next(error); }
 });
