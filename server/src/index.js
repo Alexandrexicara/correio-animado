@@ -269,8 +269,9 @@ app.get('/api/health', async (_req, res) => {
     try { await pool.query('SELECT 1'); database = 'connected'; }
     catch { database = 'error'; }
   }
-  res.json({
-    status: 'ok',
+  const healthy = database === 'connected';
+  res.status(healthy ? 200 : 503).json({
+    status: healthy ? 'ok' : 'degraded',
     service: 'correio-animado-api',
     database,
     integrations: {
