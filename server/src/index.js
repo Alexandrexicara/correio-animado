@@ -68,7 +68,7 @@ const adminOnly = (req, res, next) => req.auth?.role === 'admin'
 const activeSubscriber = async (req, res, next) => {
   try {
     const result = await pool.query(
-      "SELECT 1 FROM subscriptions WHERE user_id=$1 AND status='active' AND current_period_end > NOW() LIMIT 1",
+      "SELECT 1 FROM subscriptions WHERE user_id=$1 AND status IN ('active','cancelled','paused') AND current_period_end > NOW() LIMIT 1",
       [req.auth.sub]
     );
     if (!result.rowCount) return res.status(402).json({ error: 'Assinatura mensal de R$ 5,00 necessária para usar este recurso.', code: 'SUBSCRIPTION_REQUIRED' });
@@ -205,7 +205,7 @@ app.post('/api/webhooks/mercadopago', async (req, res) => {
       ? (local.rows[0].status === 'active' ? 'active' : 'pending')
       : subscription.status === 'cancelled' ? 'cancelled' : subscription.status;
     await pool.query(
-      "UPDATE subscriptions SET status=$1,current_period_end=CASE WHEN $1='active' THEN current_period_end ELSE NULL END WHERE id=$2",
+      "UPDATE subscriptions SET status=$1,current_period_end=CASE WHEN $1 IN ('active','cancelled','paused') THEN current_period_end ELSE NULL END WHERE id=$2",
       [status, local.rows[0].id]
     );
     await recordMercadoPagoEvent(req,topic || 'subscription_preapproval',resourceId,{subscription_status:subscription.status,local_status:status});
