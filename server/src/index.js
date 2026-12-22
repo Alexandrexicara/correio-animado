@@ -29,16 +29,19 @@ const dbRequired = (_req, res, next) => {
   if (!pool) return res.status(503).json({ error: 'Banco de dados ainda não configurado.' });
   next();
 };
-const signToken = user => jwt.sign(
-  { sub: user.id, role: user.role },
-  process.env.SESSION_SECRET || 'development-only-secret-change-before-deploy',
-  { expiresIn: '7d' }
-);
+const getSessionSecret = () => {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret || secret.length < 32 || secret === 'use-a-long-random-secret-at-least-32-characters') {
+    throw new Error('SESSION_SECRET deve ter pelo menos 32 caracteres aleatórios.');
+  }
+  return secret;
+};
+const signToken = user => jwt.sign({ sub: user.id, role: user.role }, getSessionSecret(), { expiresIn: '7d' });
 const authenticate = (req, res, next) => {
   const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
   if (!token) return res.status(401).json({ error: 'Faça login para continuar.' });
   try {
-    req.auth = jwt.verify(token, process.env.SESSION_SECRET || 'development-only-secret-change-before-deploy');
+    req.auth = jwt.verify(token, getSessionSecret());
     next();
   } catch { return res.status(401).json({ error: 'Sessão inválida ou expirada.' }); }
 };
@@ -54,6 +57,97 @@ const activeSubscriber = async (req, res, next) => {
     next();
   } catch (error) { next(error); }
 };
+
+
+const verifyMercadoPagoSignature = (req) => {
+  const secret = process.env.MERCADOPAGO_WEBHOOK_SECRET;
+  const signature = req.headers['x-signature'];
+  const requestId = req.headers['x-request-id'];
+  const dataId = String(req.query['data.id'] || req.body?.data?.id || '').toLowerCase();
+  if (!secret || !signature || !requestId || !dataId) return false;
+  const parts = Object.fromEntries(String(signature).split(',').map(part => {
+    const [key, ...value] = part.trim().split('=');
+    return [key, value.join('=')];
+  }));
+  if (!parts.ts || !parts.v1) return false;
+  const manifest = `id:${dataId};request-id:${requestId};ts:${parts.ts};`;
+  const expected = crypto.createHmac('sha256', secret).update(manifest).digest('hex');
+  const received = Buffer.from(parts.v1, 'hex');
+  const calculated = Buffer.from(expected, 'hex');
+  return received.length === calculated.length && crypto.timingSafeEqual(received, calculated);
+};
+
+app.post('/api/subscriptions/checkout', dbRequired, authenticate, authLimiter, async (req, res, next) => {
+  try {
+    if (!process.env.MERCADOPAGO_ACCESS_TOKEN || !process.env.PUBLIC_APP_URL) {
+      return res.status(503).json({ error: 'Mercado Pago ainda não está configurado no servidor.' });
+    }
+    const userResult = await pool.query('SELECT id,email FROM users WHERE id=$1', [req.auth.sub]);
+    if (!userResult.rowCount) return res.status(404).json({ error: 'Usuário não encontrado.' });
+    const planResult = await pool.query('SELECT id,price_cents FROM plans WHERE active=TRUE ORDER BY created_at DESC LIMIT 1');
+    if (!planResult.rowCount || Number(planResult.rows[0].price_cents) !== 500) {
+      return res.status(409).json({ error: 'O plano mensal de R$ 5,00 não está disponível.' });
+    }
+    const payload = {
+      reason: 'Correio Animado - assinatura mensal',
+      payer_email: userResult.rows[0].email,
+      external_reference: userResult.rows[0].id,
+      back_url: `${process.env.PUBLIC_APP_URL.replace(/\/$/, '')}/assinatura/retorno`,
+      auto_recurring: { frequency: 1, frequency_type: 'months', transaction_amount: 5, currency_id: 'BRL' },
+      status: 'pending'
+    };
+    const response = await fetch('https://api.mercadopago.com/preapproval', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${process.env.MERCADOPAGO_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      console.error('Mercado Pago subscription error:', data);
+      return res.status(502).json({ error: 'Não foi possível iniciar a assinatura no Mercado Pago.' });
+    }
+    await pool.query(
+      `INSERT INTO subscriptions(user_id,plan_id,provider,provider_subscription_id,status)
+       VALUES($1,$2,'mercado_pago',$3,'pending')
+       ON CONFLICT(provider_subscription_id) DO UPDATE SET status='pending'`,
+      [userResult.rows[0].id, planResult.rows[0].id, String(data.id)]
+    );
+    res.status(201).json({ checkoutUrl: data.init_point, subscriptionId: data.id, status: data.status });
+  } catch (error) { next(error); }
+});
+
+app.post('/api/webhooks/mercadopago', async (req, res) => {
+  if (!verifyMercadoPagoSignature(req)) return res.status(401).json({ error: 'Assinatura do webhook inválida.' });
+  if (!pool || !process.env.MERCADOPAGO_ACCESS_TOKEN) return res.status(503).json({ error: 'Integração indisponível.' });
+  const subscriptionId = String(req.query['data.id'] || req.body?.data?.id || '');
+  try {
+    const response = await fetch(`https://api.mercadopago.com/preapproval/${encodeURIComponent(subscriptionId)}`, {
+      headers: { Authorization: `Bearer ${process.env.MERCADOPAGO_ACCESS_TOKEN}` }
+    });
+    const subscription = await response.json();
+    if (!response.ok) return res.status(502).json({ error: 'Não foi possível confirmar a assinatura no Mercado Pago.' });
+    const allowedStatuses = new Set(['authorized', 'pending', 'paused', 'cancelled']);
+    if (!allowedStatuses.has(subscription.status)) return res.status(202).json({ received: true, ignored: true });
+    const local = await pool.query(
+      'SELECT id,user_id FROM subscriptions WHERE provider_subscription_id=$1',
+      [String(subscription.id)]
+    );
+    if (!local.rowCount) return res.status(202).json({ received: true, unmatched: true });
+    if (String(subscription.external_reference) !== String(local.rows[0].user_id)) {
+      return res.status(403).json({ error: 'A referência do assinante não confere.' });
+    }
+    const status = subscription.status === 'authorized' ? 'active' : subscription.status === 'cancelled' ? 'cancelled' : subscription.status;
+    const periodEnd = subscription.next_payment_date || null;
+    await pool.query(
+      'UPDATE subscriptions SET status=$1,current_period_end=$2 WHERE id=$3',
+      [status, periodEnd, local.rows[0].id]
+    );
+    res.json({ received: true, status });
+  } catch (error) {
+    console.error('Mercado Pago webhook processing error:', error);
+    res.status(500).json({ error: 'Falha ao processar a notificação.' });
+  }
+});
 
 app.get('/api/health', async (_req, res) => {
   let database = 'not_configured';
