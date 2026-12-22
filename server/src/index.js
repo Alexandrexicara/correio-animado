@@ -265,7 +265,7 @@ app.post('/api/cards', dbRequired, authenticate, activeSubscriber, async (req, r
     const animationId = req.body.animationId || null;
     const mediaUrl = req.body.mediaUrl || null;
     const mediaType = req.body.mediaType === 'video' ? 'video' : req.body.mediaType === 'image' ? 'image' : null;
-    if (mediaUrl && (!/^https:\/\/res\\.cloudinary\\.com\//i.test(mediaUrl) || !mediaType)) return res.status(400).json({ error: 'Mídia inválida. Envie uma imagem ou vídeo pelo upload da plataforma.' });
+    if (mediaUrl && (!/^https:\/\/res\.cloudinary\.com\//i.test(mediaUrl) || !mediaType)) return res.status(400).json({ error: 'Mídia inválida. Envie uma imagem ou vídeo pelo upload da plataforma.' });
     if (!message || message.length > 3000) return res.status(400).json({ error: 'A mensagem deve ter entre 1 e 3000 caracteres.' });
     const token = crypto.randomUUID();
     const result = await pool.query(
