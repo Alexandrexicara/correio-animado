@@ -29,6 +29,15 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET
 });
 
+const isOwnCloudinaryUrl = value => {
+  try {
+    const url = new URL(String(value));
+    return url.protocol === 'https:' && url.hostname === 'res.cloudinary.com' &&
+      Boolean(process.env.CLOUDINARY_CLOUD_NAME) &&
+      url.pathname.startsWith(`/${process.env.CLOUDINARY_CLOUD_NAME}/`);
+  } catch { return false; }
+};
+
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: true, legacyHeaders: false });
 const dbRequired = (_req, res, next) => {
   if (!pool) return res.status(503).json({ error: 'Banco de dados ainda não configurado.' });
@@ -347,8 +356,8 @@ app.post('/api/cards', dbRequired, authenticate, activeSubscriber, async (req, r
     const mediaUrl = req.body.mediaUrl || null;
     const audioUrl = req.body.audioUrl || null;
     const mediaType = ['video','image','audio'].includes(req.body.mediaType) ? req.body.mediaType : null;
-    if (mediaUrl && (!/^https:\/\/res\.cloudinary\.com\//i.test(mediaUrl) || !mediaType)) return res.status(400).json({ error: 'Mídia inválida. Envie uma imagem ou vídeo pelo upload da plataforma.' });
-    if (audioUrl && !/^https:\/\/res\.cloudinary\.com\//i.test(audioUrl)) return res.status(400).json({ error: 'Áudio inválido. Envie o arquivo pelo upload da plataforma.' });
+    if (mediaUrl && (!isOwnCloudinaryUrl(mediaUrl) || !mediaType)) return res.status(400).json({ error: 'Mídia inválida. Envie uma imagem ou vídeo pelo upload da plataforma.' });
+    if (audioUrl && !isOwnCloudinaryUrl(audioUrl)) return res.status(400).json({ error: 'Áudio inválido. Envie o arquivo pelo upload da plataforma.' });
     if (!message || message.length > 3000) return res.status(400).json({ error: 'A mensagem deve ter entre 1 e 3000 caracteres.' });
     const token = crypto.randomUUID();
     const result = await pool.query(
