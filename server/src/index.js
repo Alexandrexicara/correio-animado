@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import 'dotenv/config';\nimport crypto from 'node:crypto';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -44,6 +44,16 @@ const authenticate = (req, res, next) => {
 };
 const adminOnly = (req, res, next) => req.auth?.role === 'admin'
   ? next() : res.status(403).json({ error: 'Acesso restrito ao administrador.' });
+const activeSubscriber = async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      "SELECT 1 FROM subscriptions WHERE user_id=$1 AND status='active' AND (current_period_end IS NULL OR current_period_end > NOW()) LIMIT 1",
+      [req.auth.sub]
+    );
+    if (!result.rowCount) return res.status(402).json({ error: 'Assinatura mensal de R$ 5,00 necessária para usar este recurso.', code: 'SUBSCRIPTION_REQUIRED' });
+    next();
+  } catch (error) { next(error); }
+};
 
 app.get('/api/health', async (_req, res) => {
   let database = 'not_configured';
@@ -126,6 +136,56 @@ app.get('/api/admin/overview', dbRequired, authenticate, adminOnly, async (_req,
     ]);
     res.json({ users: users.rows[0].total, activeSubscribers: subscribers.rows[0].total, cards: cards.rows[0].total, animations: animations.rows[0].total });
   } catch (error) { next(error); }
+});
+
+app.post('/api/cards', dbRequired, authenticate, activeSubscriber, async (req, res, next) => {
+  try {
+    const recipient = String(req.body.recipientName || '').trim().slice(0,120);
+    const sender = String(req.body.senderName || '').trim().slice(0,120);
+    const message = String(req.body.message || '').trim();
+    const animationId = req.body.animationId || null;
+    if (!message || message.length > 3000) return res.status(400).json({ error: 'A mensagem deve ter entre 1 e 3000 caracteres.' });
+    const token = crypto.randomUUID();
+    const result = await pool.query(
+      'INSERT INTO cards(user_id,animation_id,recipient_name,sender_name,message,settings,share_token) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,share_token,created_at',
+      [req.auth.sub, animationId, recipient, sender, message, JSON.stringify(req.body.settings || {}), token]
+    );
+    res.status(201).json({ card: result.rows[0], shareUrl: `${process.env.PUBLIC_APP_URL || process.env.CLIENT_URL || ''}/surpresa/${token}` });
+  } catch (error) { next(error); }
+});
+
+app.get('/api/cards/shared/:token', dbRequired, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      'SELECT c.recipient_name,c.sender_name,c.message,c.settings,c.rendered_mp4_url,c.rendered_gif_url,a.title AS animation_title,a.media_url,a.thumbnail_url FROM cards c LEFT JOIN animations a ON a.id=c.animation_id WHERE c.share_token=$1',
+      [req.params.token]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'Surpresa não encontrada.' });
+    res.json({ card: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+app.post('/api/admin/animations', dbRequired, authenticate, adminOnly, async (req, res, next) => {
+  try {
+    const title = String(req.body.title || '').trim();
+    const category = String(req.body.category || '').trim();
+    if (!title || !category) return res.status(400).json({ error: 'Título e categoria são obrigatórios.' });
+    const result = await pool.query(
+      'INSERT INTO animations(title,category,description,media_url,thumbnail_url,media_type,premium) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *',
+      [title.slice(0,140),category.slice(0,80),String(req.body.description || '').slice(0,1000),req.body.mediaUrl || null,req.body.thumbnailUrl || null,req.body.mediaType || 'animation',Boolean(req.body.premium)]
+    );
+    res.status(201).json({ animation: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+app.post('/api/admin/media/signature', dbRequired, authenticate, adminOnly, (req, res) => {
+  if (!process.env.CLOUDINARY_API_SECRET || !process.env.CLOUDINARY_CLOUD_NAME) {
+    return res.status(503).json({ error: 'Cloudinary ainda não configurado.' });
+  }
+  const timestamp = Math.floor(Date.now() / 1000);
+  const folder = 'correio-animado';
+  const signature = cloudinary.utils.api_sign_request({ timestamp, folder }, process.env.CLOUDINARY_API_SECRET);
+  res.json({ timestamp, folder, signature, cloudName: process.env.CLOUDINARY_CLOUD_NAME, apiKey: process.env.CLOUDINARY_API_KEY });
 });
 
 app.use((err, _req, res, _next) => {
