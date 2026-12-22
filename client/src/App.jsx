@@ -41,8 +41,29 @@ function SurprisePage() {
     </>}
   </div></main>;
 }
+function SubscriptionReturnPage(){
+  const [status,setStatus]=useState('Verificando o pagamento com o Mercado Pago…');
+  const [active,setActive]=useState(false);
+  useEffect(()=>{
+    let timer;
+    let attempts=0;
+    const check=async()=>{
+      attempts++;
+      try{
+        const data=await api('/api/subscriptions/me');
+        if(data.subscription?.status==='active'){setActive(true);setStatus('Assinatura confirmada. Sua criação de cartões está liberada.');if(timer)clearInterval(timer);}
+        else setStatus(data.subscription?.status==='pending'?'Pagamento recebido ou em processamento. Aguardando confirmação segura do Mercado Pago…':'Ainda aguardando a confirmação do pagamento…');
+      }catch(error){setStatus(error.message);}
+      if(attempts>=15&&timer)clearInterval(timer);
+    };
+    check();timer=setInterval(check,4000);
+    return ()=>{if(timer)clearInterval(timer);};
+  },[]);
+  return <main className="surprise-page"><div className="surprise-box"><div className="eyebrow">ASSINATURA CORREIO ANIMADO</div><div className="big-emoji">{active?'💖':'⏳'}</div><h1>{active?'Tudo certo!':'Estamos confirmando'}</h1><p>{status}</p><a className="primary" href="/">Voltar ao Correio Animado</a></div></main>;
+}
 export default function App(){
  const isSurprise = window.location.pathname.startsWith('/surpresa/');
+ const isSubscriptionReturn = window.location.pathname.startsWith('/assinatura/retorno');
  const [category,setCategory]=useState('Todos'),[search,setSearch]=useState(''),[selected,setSelected]=useState(samples[0]),[to,setTo]=useState(''),[from,setFrom]=useState(''),[message,setMessage]=useState('Uma mensagem especial para você!'),[fontColor,setFontColor]=useState('#672b8f'),[duration,setDuration]=useState(7);
  const [apiStatus,setApiStatus]=useState('Verificando conexão…'),[items,setItems]=useState(samples),[user,setUser]=useState(null),[subscription,setSubscription]=useState({status:'inactive'}),[mode,setMode]=useState('login'),[name,setName]=useState(''),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[shareUrl,setShareUrl]=useState(''),[uploadedMedia,setUploadedMedia]=useState(null),[uploadedAudio,setUploadedAudio]=useState(null),[adminOverview,setAdminOverview]=useState(null),[adminAnimations,setAdminAnimations]=useState([]),[adminSubscriptions,setAdminSubscriptions]=useState([]),[adminPayments,setAdminPayments]=useState([]),[adminTitle,setAdminTitle]=useState(''),[adminCategory,setAdminCategory]=useState('Flores'),[adminDescription,setAdminDescription]=useState(''),[adminAsset,setAdminAsset]=useState(null);
  useEffect(()=>{
@@ -53,6 +74,7 @@ export default function App(){
  },[]);
  const filtered=useMemo(()=>items.filter(x=>(category==='Todos'||x.category===category)&&x.title.toLowerCase().includes(search.toLowerCase())),[category,search,items]);
  if(isSurprise) return <SurprisePage/>;
+ if(isSubscriptionReturn) return <SubscriptionReturnPage/>;
  async function submitAuth(e){
    e.preventDefault(); setBusy(true); setNotice('');
    try { const d=await api(mode==='register'?'/api/auth/register':'/api/auth/login',{method:'POST',body:JSON.stringify(mode==='register'?{name,email,password}:{email,password})});
