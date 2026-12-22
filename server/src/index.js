@@ -258,7 +258,7 @@ app.post('/api/subscriptions/cancel', dbRequired, authenticate, async (req, res,
     if (!process.env.MERCADOPAGO_ACCESS_TOKEN) return res.status(503).json({ error: 'Mercado Pago ainda não está configurado.' });
     const local = await pool.query(
       `SELECT id,provider_subscription_id FROM subscriptions
-       WHERE user_id=$1 AND provider='mercado_pago' AND status IN ('active','authorized','pending','paused')
+       WHERE user_id=$1 AND provider='mercado_pago' AND status IN ('active','authorized','pending','paused','past_due')
        ORDER BY created_at DESC LIMIT 1`,
       [req.auth.sub]
     );
