@@ -335,6 +335,17 @@ app.get('/api/cards/shared/:token', dbRequired, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+app.get('/api/admin/subscriptions', dbRequired, authenticate, adminOnly, async (_req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT u.name,u.email,s.status,s.provider_subscription_id,s.current_period_end,s.created_at,p.name AS plan_name,p.price_cents
+       FROM subscriptions s JOIN users u ON u.id=s.user_id JOIN plans p ON p.id=s.plan_id
+       ORDER BY s.created_at DESC LIMIT 500`
+    );
+    res.json({ items: result.rows });
+  } catch (error) { next(error); }
+});
+
 app.get('/api/admin/animations', dbRequired, authenticate, adminOnly, async (_req, res, next) => {
   try {
     const result = await pool.query(
