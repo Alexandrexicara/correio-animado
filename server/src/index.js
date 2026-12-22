@@ -287,6 +287,32 @@ app.get('/api/cards/shared/:token', dbRequired, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+app.get('/api/admin/animations', dbRequired, authenticate, adminOnly, async (_req, res, next) => {
+  try {
+    const result = await pool.query(
+      'SELECT id,title,category,description,media_url,thumbnail_url,media_type,premium,active,created_at FROM animations ORDER BY category,title'
+    );
+    res.json({ items: result.rows });
+  } catch (error) { next(error); }
+});
+
+app.patch('/api/admin/animations/:id', dbRequired, authenticate, adminOnly, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `UPDATE animations SET
+       title=COALESCE($1,title),category=COALESCE($2,category),description=COALESCE($3,description),
+       media_url=COALESCE($4,media_url),thumbnail_url=COALESCE($5,thumbnail_url),
+       media_type=COALESCE($6,media_type),premium=COALESCE($7,premium),active=COALESCE($8,active)
+       WHERE id=$9 RETURNING *`,
+      [req.body.title ?? null,req.body.category ?? null,req.body.description ?? null,
+       req.body.mediaUrl ?? null,req.body.thumbnailUrl ?? null,req.body.mediaType ?? null,
+       req.body.premium ?? null,req.body.active ?? null,req.params.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'Modelo não encontrado.' });
+    res.json({ animation: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
 app.post('/api/admin/animations', dbRequired, authenticate, adminOnly, async (req, res, next) => {
   try {
     const title = String(req.body.title || '').trim();
