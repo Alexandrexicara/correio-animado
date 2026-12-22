@@ -12,3 +12,5 @@
 .admin-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #eee4f0;padding:7px 0}.admin-list .secondary{padding:6px 10px;font-size:11px}.admin-subscriptions{display:grid;gap:10px}.admin-subscriptions>div{display:grid;gap:4px;padding:13px;background:#fff;border:1px solid #eee4f0;border-radius:10px;color:#76677e;font-size:12px}.admin-subscriptions b{color:#4b315d;font-size:14px}
 
 .template-art img{width:100%;height:100%;object-fit:cover}.template-art video{width:100%;height:100%;object-fit:cover}
+
+.audio-help{margin:0;color:#85768b;font-size:12px;align-self:center}
