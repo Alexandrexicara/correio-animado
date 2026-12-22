@@ -24,7 +24,10 @@ API: http://localhost:3333/api/health
 ## Frontend Netlify
 O arquivo `netlify.toml` configura a instalação das dependências na raiz do monorepo, compila `client` e publica `client/dist`, com fallback SPA para as rotas `/surpresa/:token` e `/assinatura/retorno`. No Netlify, defina `VITE_API_URL` com a URL HTTPS pública do serviço de API no Render, sem barra no final, antes do build. O deploy ainda não foi executado.
 
-## Backend no Render\nO arquivo `render.yaml` prepara um Web Service Node para a API, com comando de inicialização do workspace e health check em `/api/health`. Crie o serviço pelo Blueprint do Render a partir da branch `develop`. Preencha os campos marcados como `sync: false` com os valores reais; não cole segredos no GitHub. O plano gratuito pode suspender o serviço após inatividade e apresentar demora na primeira chamada.\n\n## Variáveis de ambiente por serviço
+## Backend no Render
+O arquivo `render.yaml` prepara um Web Service Node para a API, com comando de inicialização do workspace e health check em `/api/health`. Crie o serviço pelo Blueprint do Render a partir da branch `develop`. Preencha os campos marcados como `sync: false` com os valores reais; não cole segredos no GitHub. O plano gratuito pode suspender o serviço após inatividade e apresentar demora na primeira chamada.
+
+## Variáveis de ambiente por serviço
 - **Render (API):** `DATABASE_URL`, `SESSION_SECRET` (32+ caracteres aleatórios), `CLIENT_URL` (domínio exato do Netlify), `PUBLIC_APP_URL` (URL pública do Correio Animado), `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `MERCADOPAGO_ACCESS_TOKEN` e `MERCADOPAGO_WEBHOOK_SECRET`.
 - **Netlify (frontend):** `VITE_API_URL` deve apontar para a URL pública do serviço Render, sem barra no final. Em desenvolvimento local, deixe em branco para usar o proxy do Vite.
 - Não coloque Access Token, segredo de webhook, senha do Neon ou segredo de sessão no Netlify/frontend.
