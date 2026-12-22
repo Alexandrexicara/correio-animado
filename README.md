@@ -38,6 +38,16 @@ Execute `server/db/schema.sql` no PostgreSQL/Neon antes de iniciar a API. Para i
 - `POST /api/cards`, `GET /api/cards/shared/:token`
 - `GET /api/admin/overview`, `GET/POST /api/admin/animations`, `PATCH /api/admin/animations/:id`, `POST /api/admin/media/signature`
 
+
+## Primeiro administrador
+Por segurança, não existe cadastro público de administrador. Depois de criar a conta que será administradora, um operador com acesso ao Neon deve executar uma única vez, substituindo o e-mail pelo e-mail exato dessa conta:
+
+```sql
+UPDATE users SET role = 'admin' WHERE email = 'seu-email@exemplo.com';
+```
+
+Depois, saia e entre novamente para renovar o token de sessão. Nunca adicione uma rota pública para promover contas a administrador.
+
 ## Situação real do desenvolvimento
 Na branch `develop): cadastro/login via API, leitura do catálogo, consulta de assinatura, criação de checkout recorrente, validação HMAC de webhook, gravação de cartões e página pública de surpresa estão implementados no código. Ainda precisam de execução e validação com credenciais e banco reais.
 
