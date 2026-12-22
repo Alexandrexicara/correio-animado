@@ -375,7 +375,7 @@ app.post('/api/admin/animations', dbRequired, authenticate, adminOnly, async (re
 });
 
 app.post('/api/admin/media/signature', dbRequired, authenticate, adminOnly, (req, res) => {
-  if (!process.env.CLOUDINARY_API_SECRET || !process.env.CLOUDINARY_CLOUD_NAME) {
+  if (!process.env.CLOUDINARY_API_SECRET || !process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY) {
     return res.status(503).json({ error: 'Cloudinary ainda não configurado.' });
   }
   const timestamp = Math.floor(Date.now() / 1000);
