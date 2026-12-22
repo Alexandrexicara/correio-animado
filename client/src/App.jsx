@@ -14,9 +14,10 @@ const samples = [
   {id:'sample-9',title:'Coração com carinho',category:'Amor',emoji:'💌',color:'#ffe2e7'}
 ];
 const tokenKey = 'correio_animado_session';
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 async function api(path, options = {}) {
   const token = sessionStorage.getItem(tokenKey);
-  const response = await fetch(path, {
+  const response = await fetch(API_BASE + path, {
     ...options,
     headers: { 'Content-Type':'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(options.headers || {}) }
   });
