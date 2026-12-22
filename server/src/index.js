@@ -98,12 +98,17 @@ app.post('/api/subscriptions/checkout', dbRequired, authenticate, authLimiter, a
     if (!userResult.rowCount) return res.status(404).json({ error: 'Usuário não encontrado.' });
     const existing = await pool.query(
       `SELECT id,status,provider_subscription_id FROM subscriptions
-       WHERE user_id=$1 AND provider='mercado_pago' AND status IN ('active','pending')
+       WHERE user_id=$1 AND provider='mercado_pago'
+         AND status IN ('active','pending','cancelled','paused')
+         AND (current_period_end IS NULL OR current_period_end > NOW())
        ORDER BY created_at DESC LIMIT 1`,
       [userResult.rows[0].id]
     );
     if (existing.rowCount && existing.rows[0].status === 'active') {
       return res.status(409).json({ error: 'Sua assinatura já está ativa.' });
+    }
+    if (existing.rowCount && ['cancelled','paused'].includes(existing.rows[0].status) && existing.rows[0].current_period_end) {
+      return res.status(409).json({ error: 'Seu acesso atual continua válido até o fim do período já pago. Você poderá assinar novamente depois dessa data.' });
     }
     if (existing.rowCount && existing.rows[0].provider_subscription_id) {
       const pendingResponse = await fetch(`https://api.mercadopago.com/preapproval/${encodeURIComponent(existing.rows[0].provider_subscription_id)}`, {
