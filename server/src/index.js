@@ -22,7 +22,7 @@ app.use(express.json({ limit: '2mb' }));
 
 const pool = process.env.DATABASE_URL ? new pg.Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : undefined
+  ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: true } : undefined
 }) : null;
 
 cloudinary.config({
@@ -66,7 +66,7 @@ const adminOnly = (req, res, next) => req.auth?.role === 'admin'
 const activeSubscriber = async (req, res, next) => {
   try {
     const result = await pool.query(
-      "SELECT 1 FROM subscriptions WHERE user_id=$1 AND status='active' AND (current_period_end IS NULL OR current_period_end > NOW()) LIMIT 1",
+      "SELECT 1 FROM subscriptions WHERE user_id=$1 AND status='active' AND current_period_end > NOW() LIMIT 1",
       [req.auth.sub]
     );
     if (!result.rowCount) return res.status(402).json({ error: 'Assinatura mensal de R$ 5,00 necessária para usar este recurso.', code: 'SUBSCRIPTION_REQUIRED' });
@@ -177,7 +177,7 @@ app.post('/api/webhooks/mercadopago', async (req, res) => {
         : approvedCharge ? 'active'
         : payment.payment?.status === 'pending' || payment.payment?.status === 'in_process' ? 'pending'
         : 'past_due';
-      await pool.query('UPDATE subscriptions SET status=$1,current_period_end=$2 WHERE id=$3',[paymentStatus,preapproval.next_payment_date || null,local.rows[0].id]);
+      await pool.query('UPDATE subscriptions SET status=$1,current_period_end=CASE WHEN $1=\'active\' THEN COALESCE($2,NOW()+INTERVAL \'32 days\') ELSE NULL END WHERE id=$3',[paymentStatus,preapproval.next_payment_date || null,local.rows[0].id]);
       await recordMercadoPagoEvent(req,topic,resourceId,{payment_status:payment.payment?.status,charge_status:payment.status,preapproval_id:payment.preapproval_id,amount:payment.transaction_amount,currency:payment.currency_id,status:paymentStatus});
       return res.json({ received: true, status: paymentStatus });
     }
@@ -203,7 +203,7 @@ app.post('/api/webhooks/mercadopago', async (req, res) => {
       ? (local.rows[0].status === 'active' ? 'active' : 'pending')
       : subscription.status === 'cancelled' ? 'cancelled' : subscription.status;
     await pool.query(
-      'UPDATE subscriptions SET status=$1,current_period_end=NULL WHERE id=$2',
+      "UPDATE subscriptions SET status=$1,current_period_end=CASE WHEN $1='active' THEN current_period_end ELSE NULL END WHERE id=$2",
       [status, local.rows[0].id]
     );
     await recordMercadoPagoEvent(req,topic || 'subscription_preapproval',resourceId,{subscription_status:subscription.status,local_status:status});
