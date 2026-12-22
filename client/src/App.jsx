@@ -119,7 +119,10 @@ export default function App(){
    const canvas=document.createElement('canvas');canvas.width=720;canvas.height=1280;
    const ctx=canvas.getContext('2d');if(!ctx){setNotice('Não foi possível iniciar o renderizador.');return;}
    ctx.scale(2/3,2/3);
-   let artwork=null;const artworkUrl=uploadedMedia?.type==='image'?uploadedMedia.url:selected.thumbnail_url||(selected.media_type==='image'?selected.media_url:null);
+   let artwork=null,sourceVideo=null;
+   const videoUrl=uploadedMedia?.type==='video'?uploadedMedia.url:(selected.media_type==='video'?selected.media_url:null);
+   const artworkUrl=uploadedMedia?.type==='image'?uploadedMedia.url:selected.thumbnail_url||(selected.media_type==='image'?selected.media_url:null);
+   if(videoUrl){sourceVideo=document.createElement('video');sourceVideo.crossOrigin='anonymous';sourceVideo.muted=true;sourceVideo.loop=true;sourceVideo.playsInline=true;sourceVideo.preload='auto';sourceVideo.src=videoUrl;await new Promise(resolve=>{sourceVideo.onloadeddata=resolve;sourceVideo.onerror=resolve;});if(sourceVideo.videoWidth&&sourceVideo.videoHeight){try{await sourceVideo.play();}catch{sourceVideo=null;}}else sourceVideo=null;}
    if(artworkUrl){artwork=new Image();artwork.crossOrigin='anonymous';await new Promise(resolve=>{artwork.onload=resolve;artwork.onerror=resolve;artwork.src=artworkUrl;});if(!artwork.complete||!artwork.naturalWidth)artwork=null;}
    const stream=canvas.captureStream(30);
    let audioElement=null,audioContext=null;
@@ -137,13 +140,13 @@ export default function App(){
    if(!mime){setNotice('Este navegador não oferece um formato de vídeo compatível.');return;}
    const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:3500000});
    const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
-   recorder.onstop=()=>{audioElement?.pause();audioContext?.close();stream.getTracks().forEach(track=>track.stop());const blob=new Blob(chunks,{type:mime});const ext=mime.includes('mp4')?'mp4':'webm';const file=new File([blob],'correio-animado.'+ext,{type:mime});uploadMedia(file);};
+   recorder.onstop=()=>{audioElement?.pause();sourceVideo?.pause();audioContext?.close();stream.getTracks().forEach(track=>track.stop());const blob=new Blob(chunks,{type:mime});const ext=mime.includes('mp4')?'mp4':'webm';const file=new File([blob],'correio-animado.'+ext,{type:mime});uploadMedia(file);};
    const totalDuration=duration*1000;const started=performance.now();setBusy(true);setNotice('Renderizando seu cartão animado…');
    const draw=now=>{
      const elapsed=now-started;const progress=Math.min(elapsed/totalDuration,1);
      const gradient=ctx.createLinearGradient(0,0,1080,1920);gradient.addColorStop(0,'#faeefa');gradient.addColorStop(1,'#ffe7ef');ctx.fillStyle=gradient;ctx.fillRect(0,0,1080,1920);
      ctx.textAlign='center';ctx.fillStyle='#c45a92';ctx.font='bold 38px Arial';ctx.fillText('CORREIO ANIMADO',540,170);
-     const bob=Math.sin(elapsed/360)*22;if(artwork){ctx.save();ctx.translate(540,420+bob);ctx.beginPath();ctx.arc(0,0,205,0,Math.PI*2);ctx.clip();ctx.drawImage(artwork,-205,-205,410,410);ctx.restore();}else{ctx.font='220px Arial';ctx.fillText(selected.emoji||'💌',540,530+bob);}
+     const bob=Math.sin(elapsed/360)*22;if(sourceVideo&&sourceVideo.readyState>=2){ctx.save();ctx.translate(540,420+bob);ctx.beginPath();ctx.arc(0,0,205,0,Math.PI*2);ctx.clip();const scale=Math.max(410/sourceVideo.videoWidth,410/sourceVideo.videoHeight);const width=sourceVideo.videoWidth*scale,height=sourceVideo.videoHeight*scale;ctx.drawImage(sourceVideo,-width/2,-height/2,width,height);ctx.restore();}else if(artwork){ctx.save();ctx.translate(540,420+bob);ctx.beginPath();ctx.arc(0,0,205,0,Math.PI*2);ctx.clip();ctx.drawImage(artwork,-205,-205,410,410);ctx.restore();}else{ctx.font='220px Arial';ctx.fillText(selected.emoji||'💌',540,530+bob);}
      ctx.fillStyle=fontColor;ctx.font='bold 66px Georgia';ctx.fillText(to||'Alguém especial',540,720);
      ctx.font='42px Arial';ctx.fillStyle='#53365f';
      const words=message.split(/\s+/);let line='',lines=[],maxWidth=850;
