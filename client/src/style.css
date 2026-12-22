@@ -8,3 +8,5 @@
 .admin-panel{max-width:900px;margin:45px auto;padding:28px 24px;background:#fcf8fd;border:1px solid #eee2f0;border-radius:20px}.admin-panel h2{font:700 30px 'Playfair Display';color:#352044}.admin-panel h3{color:#56366a}.admin-stats{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}.admin-stats span{background:#fff;padding:12px 15px;border-radius:10px;color:#76677e}.admin-list{max-height:320px;overflow:auto;text-align:left;color:#6f6177;line-height:1.9}
 
 .download-options{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:14px 0}.surprise-cta{margin-top:22px;padding:14px;background:#fcf5fd;border-radius:12px;color:#786b80}.surprise-cta a{color:#8b438c;text-decoration:underline;font-weight:700}
+
+.admin-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #eee4f0;padding:7px 0}.admin-list .secondary{padding:6px 10px;font-size:11px}.admin-subscriptions{display:grid;gap:10px}.admin-subscriptions>div{display:grid;gap:4px;padding:13px;background:#fff;border:1px solid #eee4f0;border-radius:10px;color:#76677e;font-size:12px}.admin-subscriptions b{color:#4b315d;font-size:14px}
