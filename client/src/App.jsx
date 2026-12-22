@@ -94,11 +94,21 @@ export default function App(){
    const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1920;
    const ctx=canvas.getContext('2d');if(!ctx){setNotice('Não foi possível iniciar o renderizador.');return;}
    const stream=canvas.captureStream(30);
+   let audioElement=null,audioContext=null;
+   if(uploadedAudio&&window.AudioContext){
+     try{
+       audioContext=new AudioContext();await audioContext.resume();
+       audioElement=new Audio();audioElement.crossOrigin='anonymous';audioElement.src=uploadedAudio.url;
+       const source=audioContext.createMediaElementSource(audioElement);const destination=audioContext.createMediaStreamDestination();
+       source.connect(destination);source.connect(audioContext.destination);await audioElement.play();
+       destination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
+     }catch(error){setNotice('O vídeo será gerado sem música neste navegador. A música continuará no link surpresa.');}
+   }
    const mime=['video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
    if(!mime){setNotice('Este navegador não oferece um formato de vídeo compatível.');return;}
    const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5000000});
    const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
-   recorder.onstop=()=>{stream.getTracks().forEach(track=>track.stop());const blob=new Blob(chunks,{type:mime});const ext=mime.includes('mp4')?'mp4':'webm';const file=new File([blob],'correio-animado.'+ext,{type:mime});uploadMedia(file);};
+   recorder.onstop=()=>{audioElement?.pause();audioContext?.close();stream.getTracks().forEach(track=>track.stop());const blob=new Blob(chunks,{type:mime});const ext=mime.includes('mp4')?'mp4':'webm';const file=new File([blob],'correio-animado.'+ext,{type:mime});uploadMedia(file);};
    const started=performance.now();setBusy(true);setNotice('Renderizando seu cartão animado…');
    const draw=now=>{
      const elapsed=now-started;const progress=Math.min(elapsed/7000,1);
