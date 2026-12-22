@@ -1,4 +1,5 @@
-import 'dotenv/config';\nimport crypto from 'node:crypto';
+import 'dotenv/config';
+import crypto from 'node:crypto';
 import { verifyWebhookSignature } from './security/mercadopago.js';
 import express from 'express';
 import cors from 'cors';
