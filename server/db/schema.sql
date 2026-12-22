@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   plan_id UUID NOT NULL REFERENCES plans(id),
   provider VARCHAR(40) NOT NULL DEFAULT 'mercado_pago',
-  provider_subscription_id TEXT,
+  provider_subscription_id TEXT UNIQUE,
   status VARCHAR(30) NOT NULL DEFAULT 'pending',
   current_period_end TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -66,10 +66,23 @@ CREATE TABLE IF NOT EXISTS media_assets (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-INSERT INTO plans (name, price_cents, interval)
-SELECT 'Essencial', 399, 'month'
-WHERE NOT EXISTS (SELECT 1 FROM plans WHERE name = 'Essencial');
+CREATE TABLE IF NOT EXISTS payment_events (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  provider VARCHAR(40) NOT NULL,
+  provider_event_id TEXT NOT NULL UNIQUE,
+  event_type VARCHAR(80) NOT NULL,
+  payload JSONB NOT NULL,
+  processed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
-INSERT INTO plans (name, price_cents, interval)
-SELECT 'Especial', 599, 'month'
-WHERE NOT EXISTS (SELECT 1 FROM plans WHERE name = 'Especial');
+CREATE INDEX IF NOT EXISTS idx_subscriptions_user_status ON subscriptions(user_id, status);
+CREATE INDEX IF NOT EXISTS idx_cards_user_created ON cards(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_animations_category ON animations(category, active);
+
+UPDATE plans SET active = FALSE WHERE active = TRUE;
+INSERT INTO plans (name, price_cents, interval, active)
+SELECT 'Assinatura mensal', 500, 'month', TRUE
+WHERE NOT EXISTS (SELECT 1 FROM plans WHERE name = 'Assinatura mensal');
+UPDATE plans SET price_cents = 500, interval = 'month', active = TRUE
+WHERE name = 'Assinatura mensal';
