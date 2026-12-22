@@ -358,6 +358,18 @@ app.post('/api/cards', dbRequired, authenticate, activeSubscriber, async (req, r
   } catch (error) { next(error); }
 });
 
+app.get('/api/cards/mine', dbRequired, authenticate, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT id,recipient_name,sender_name,message,share_token,uploaded_media_type,created_at
+       FROM cards WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100`,
+      [req.auth.sub]
+    );
+    const baseUrl = process.env.PUBLIC_APP_URL || process.env.CLIENT_URL || '';
+    res.json({ items: result.rows.map(card => ({ ...card, shareUrl: `${baseUrl}/surpresa/${card.share_token}` })) });
+  } catch (error) { next(error); }
+});
+
 app.get('/api/cards/shared/:token', dbRequired, async (req, res, next) => {
   try {
     const result = await pool.query(
