@@ -35,8 +35,8 @@ Execute `server/db/schema.sql` no PostgreSQL/Neon antes de iniciar a API. Para i
 - `GET /api/templates`, `GET /api/plans`
 - `POST /api/subscriptions/checkout`, `GET /api/subscriptions/me`, `POST /api/subscriptions/cancel`
 - `POST /api/webhooks/mercadopago`
-- `POST /api/cards`, `GET /api/cards/shared/:token`
-- `GET /api/admin/overview`, `GET/POST /api/admin/animations`, `PATCH /api/admin/animations/:id`, `POST /api/admin/media/signature`
+- `POST /api/media/signature`, `POST /api/cards`, `GET /api/cards/shared/:token`
+- `GET /api/admin/overview`, `GET /api/admin/subscriptions`, `GET/POST /api/admin/animations`, `PATCH /api/admin/animations/:id`, `POST /api/admin/media/signature`
 
 
 ## Primeiro administrador
