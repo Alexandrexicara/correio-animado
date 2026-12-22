@@ -242,8 +242,9 @@ app.post('/api/admin/bootstrap', dbRequired, authLimiter, async (req, res, next)
   }
   const email = String(req.body.email || '').trim().toLowerCase();
   if (email !== configuredEmail) return res.status(403).json({ error: 'Este e-mail não está autorizado para a ativação inicial.' });
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     await client.query('BEGIN');
     await client.query("SELECT pg_advisory_xact_lock(hashtext('correio-animado-first-admin'))");
     const admins = await client.query("SELECT 1 FROM users WHERE role='admin' LIMIT 1");
@@ -265,7 +266,7 @@ app.post('/api/admin/bootstrap', dbRequired, authLimiter, async (req, res, next)
     await client.query('ROLLBACK').catch(() => {});
     return next(error);
   } finally {
-    client.release();
+    client?.release();
   }
 });
 
