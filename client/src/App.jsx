@@ -69,7 +69,7 @@ export default function App(){
  async function uploadMedia(file){
    if(!file)return;
    if(!user||subscription.status!=='active'){setNotice('Entre e ative sua assinatura antes de enviar mídia.');return;}
-   const type=file.type.startsWith('video/')?'video':file.type.startsWith('image/')?'image':null;
+   const type=file.type.startsWith('video/')?'video':file.type.startsWith('image/')?'image':file.type.startsWith('audio/')?'audio':null;
    if(!type){setNotice('Selecione uma imagem, vídeo ou áudio.');return;}
    setBusy(true);setNotice('Preparando envio seguro…');
    try{
