@@ -49,17 +49,27 @@ Execute `server/db/schema.sql` no PostgreSQL/Neon antes de iniciar a API. Para i
 
 
 ## Primeiro administrador
-Por segurança, não existe cadastro público de administrador. Depois de criar a conta que será administradora, um operador com acesso ao Neon deve executar uma única vez, substituindo o e-mail pelo e-mail exato dessa conta:
+A primeira conta administrativa é ativada por um procedimento de uso único, sem promoção pública de usuários:
 
-```sql
-UPDATE users SET role = 'admin' WHERE email = 'seu-email@exemplo.com';
+1. Crie uma conta normal na plataforma com o e-mail que será o administrador.
+2. No Render, configure temporariamente `ADMIN_EMAIL` com esse mesmo e-mail e `ADMIN_BOOTSTRAP_TOKEN` com um segredo aleatório forte (mínimo de 32 caracteres).
+3. Em um terminal confiável, defina `API_URL` e `ADMIN_BOOTSTRAP_TOKEN` localmente e execute:
+
+```bash
+curl -X POST "$API_URL/api/admin/bootstrap" \
+  -H "Content-Type: application/json" \
+  -H "x-admin-bootstrap-token: $ADMIN_BOOTSTRAP_TOKEN" \
+  -d '{"email":"seu-email@exemplo.com"}'
 ```
 
-Depois, saia e entre novamente para renovar o token de sessão. Nunca adicione uma rota pública para promover contas a administrador.
+4. A resposta bem-sucedida entrega o token de sessão do administrador. Entre na plataforma com a conta.
+5. **Remova imediatamente `ADMIN_BOOTSTRAP_TOKEN` do Render** e faça o redeploy. O endpoint também se bloqueia depois que já existe um administrador.
+
+Não compartilhe o segredo nem o token de sessão. A ativação é transacional e permite apenas o primeiro administrador.
 
 ## Situação real do desenvolvimento
-Na branch `develop): cadastro/login via API, leitura do catálogo, consulta de assinatura, criação de checkout recorrente, validação HMAC de webhook, gravação de cartões e página pública de surpresa estão implementados no código. Ainda precisam de execução e validação com credenciais e banco reais.
+Na branch `develop` já existem no código: cadastro/login, leitura do catálogo, checkout recorrente de R$ 5,00, webhook HMAC com consulta da cobrança, cancelamento de assinatura, upload assinado para Cloudinary, editor com gravação pelo navegador, página surpresa, compartilhamento por WhatsApp/e-mail, painel inicial de catálogo/assinaturas/pagamentos e ativação protegida do primeiro administrador. O código ainda precisa de execução em ambiente real e validação com Neon, Cloudinary e Mercado Pago configurados.
 
-Ainda não está concluído: renderização MP4/GIF, upload de mídia pelo painel, biblioteca real de áudio/licenças, painel administrativo completo, carga dos 100 modelos com assets, cancelamento/gestão da assinatura e testes de ponta a ponta. Não considerar a plataforma pronta até esses itens serem implementados e os testes passarem.
+Ainda não está concluído: testes automatizados aprovados, testes ponta a ponta com cobranças reais/de teste, validação de conversão MP4/GIF nos navegadores-alvo, artes e miniaturas finais dos 100 modelos, trilhas com licença e revisão de segurança/privacidade antes da publicação. Os 100 itens de catálogo são fichas iniciais, não 100 animações artísticas prontas. Não considerar a plataforma pronta até os testes passarem.
 
 Nenhum deploy de produção está autorizado por este repositório.
