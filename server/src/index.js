@@ -63,6 +63,16 @@ const activeSubscriber = async (req, res, next) => {
 };
 
 
+const recordMercadoPagoEvent = async (req, topic, resourceId, details) => {
+  const requestId = String(req.headers['x-request-id'] || 'no-request-id');
+  const eventId = `${requestId}:${topic}:${resourceId}`;
+  await pool.query(
+    `INSERT INTO payment_events(provider,provider_event_id,event_type,payload,processed_at)
+     VALUES('mercado_pago',$1,$2,$3,NOW()) ON CONFLICT(provider_event_id) DO NOTHING`,
+    [eventId,topic,JSON.stringify(details)]
+  );
+};
+
 const verifyMercadoPagoSignature = (req) => {
   const secret = process.env.MERCADOPAGO_WEBHOOK_SECRET;
   const signature = req.headers['x-signature'];
@@ -169,6 +179,7 @@ app.post('/api/webhooks/mercadopago', async (req, res) => {
         : payment.status === 'approved' ? 'active'
         : payment.status === 'pending' ? 'pending' : 'past_due';
       await pool.query('UPDATE subscriptions SET status=$1,current_period_end=NULL WHERE id=$2',[paymentStatus,local.rows[0].id]);
+      await recordMercadoPagoEvent(req,topic,resourceId,{payment_status:payment.status,preapproval_id:payment.preapproval_id,amount:payment.transaction_amount,status:paymentStatus});
       return res.json({ received: true, status: paymentStatus });
     }
     const response = await fetch(`https://api.mercadopago.com/preapproval/${encodeURIComponent(resourceId)}`, {
@@ -191,6 +202,7 @@ app.post('/api/webhooks/mercadopago', async (req, res) => {
       'UPDATE subscriptions SET status=$1,current_period_end=NULL WHERE id=$2',
       [status, local.rows[0].id]
     );
+    await recordMercadoPagoEvent(req,topic || 'subscription_preapproval',resourceId,{subscription_status:subscription.status,local_status:status});
     res.json({ received: true, status });
   } catch (error) {
     console.error('Mercado Pago webhook processing error:', error);
@@ -354,6 +366,16 @@ app.get('/api/cards/shared/:token', dbRequired, async (req, res, next) => {
     );
     if (!result.rowCount) return res.status(404).json({ error: 'Surpresa não encontrada.' });
     res.json({ card: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+app.get('/api/admin/payments', dbRequired, authenticate, adminOnly, async (_req, res, next) => {
+  try {
+    const result = await pool.query(
+      'SELECT provider_event_id,event_type,payload,processed_at,created_at FROM payment_events WHERE provider=$1 ORDER BY created_at DESC LIMIT 200',
+      ['mercado_pago']
+    );
+    res.json({ items: result.rows });
   } catch (error) { next(error); }
 });
 
