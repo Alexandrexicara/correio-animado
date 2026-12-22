@@ -9,6 +9,7 @@ import pg from 'pg';
 import { v2 as cloudinary } from 'cloudinary';
 
 const app = express();
+app.set('trust proxy', 1);
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173').split(',').map(value => value.trim()).filter(Boolean);
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(cors({ origin: (origin, callback) => {
