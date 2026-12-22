@@ -30,7 +30,7 @@ O arquivo `netlify.toml` configura a instalação das dependências na raiz do m
 - Não coloque Access Token, segredo de webhook, senha do Neon ou segredo de sessão no Netlify/frontend.
 
 ## Banco de dados
-No Neon, execute `server/db/schema.sql` uma vez no banco correto antes de iniciar a API. Depois execute `server/db/seed-animations.sql` para inserir as 100 fichas iniciais; o seed evita duplicar títulos/categorias. Não rode o schema em banco com dados importantes sem backup. Os registros são títulos/categorias, não arquivos de arte prontos; as animações finais, miniaturas e trilhas precisam ser enviadas pelo administrador com os direitos de uso.
+Configure `DATABASE_URL` localmente ou no ambiente seguro e execute `npm run db:setup -w server`. O comando aplica `server/db/schema.sql` e insere as 100 fichas de `server/db/seed-animations.sql`; o seed evita duplicar títulos/categorias. Rode apenas no banco correto e faça backup antes de aplicar em um banco com dados importantes. Os registros são títulos/categorias, não arquivos de arte prontos; as animações finais, miniaturas e trilhas precisam ser enviadas pelo administrador com os direitos de uso.
 
 ## Mercado Pago
 - Configure `MERCADOPAGO_ACCESS_TOKEN` somente no backend.
