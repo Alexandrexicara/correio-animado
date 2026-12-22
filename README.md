@@ -20,7 +20,7 @@ Frontend: http://localhost:5173
 API: http://localhost:3333/api/health
 
 ## Banco de dados
-Execute `server/db/schema.sql` no PostgreSQL/Neon antes de iniciar a API. O script cria as tabelas e garante o plano mensal de R$ 5,00.
+Execute `server/db/schema.sql` no PostgreSQL/Neon antes de iniciar a API. Para inserir as 100 fichas iniciais do catálogo, execute também `server/db/seed-animations.sql`. Os registros são títulos/categorias, não arquivos de arte prontos; as animações finais, miniaturas e trilhas precisam ser enviadas pelo administrador com os direitos de uso.
 
 ## Mercado Pago
 - Configure `MERCADOPAGO_ACCESS_TOKEN` somente no backend.
@@ -36,7 +36,7 @@ Execute `server/db/schema.sql` no PostgreSQL/Neon antes de iniciar a API. O scri
 - `POST /api/subscriptions/checkout`, `GET /api/subscriptions/me`
 - `POST /api/webhooks/mercadopago`
 - `POST /api/cards`, `GET /api/cards/shared/:token`
-- `GET /api/admin/overview`, `POST /api/admin/animations`, `POST /api/admin/media/signature`
+- `GET /api/admin/overview`, `GET/POST /api/admin/animations`, `PATCH /api/admin/animations/:id`, `POST /api/admin/media/signature`
 
 ## Situação real do desenvolvimento
 Na branch `develop): cadastro/login via API, leitura do catálogo, consulta de assinatura, criação de checkout recorrente, validação HMAC de webhook, gravação de cartões e página pública de surpresa estão implementados no código. Ainda precisam de execução e validação com credenciais e banco reais.
