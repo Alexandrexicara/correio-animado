@@ -21,15 +21,15 @@ API: http://localhost:3333/api/health
 
 
 ## Frontend Netlify
-O arquivo `netlify.toml` configura a pasta `client`, comando `npm run build` e publicação de `dist`. No painel do Netlify, defina `VITE_API_URL` com a URL HTTPS do serviço de API no Render antes do build.
+O arquivo `netlify.toml` configura a instalação das dependências na raiz do monorepo, compila `client` e publica `client/dist`, com fallback SPA para as rotas `/surpresa/:token` e `/assinatura/retorno`. No Netlify, defina `VITE_API_URL` com a URL HTTPS pública do serviço de API no Render, sem barra no final, antes do build. O deploy ainda não foi executado.
 
-## Variáveis de ambiente por serviço
+## Backend no Render\nO arquivo `render.yaml` prepara um Web Service Node para a API, com comando de inicialização do workspace e health check em `/api/health`. Crie o serviço pelo Blueprint do Render a partir da branch `develop`. Preencha os campos marcados como `sync: false` com os valores reais; não cole segredos no GitHub. O plano gratuito pode suspender o serviço após inatividade e apresentar demora na primeira chamada.\n\n## Variáveis de ambiente por serviço
 - **Render (API):** `DATABASE_URL`, `SESSION_SECRET` (32+ caracteres aleatórios), `CLIENT_URL` (domínio exato do Netlify), `PUBLIC_APP_URL` (URL pública do Correio Animado), `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `MERCADOPAGO_ACCESS_TOKEN` e `MERCADOPAGO_WEBHOOK_SECRET`.
 - **Netlify (frontend):** `VITE_API_URL` deve apontar para a URL pública do serviço Render, sem barra no final. Em desenvolvimento local, deixe em branco para usar o proxy do Vite.
 - Não coloque Access Token, segredo de webhook, senha do Neon ou segredo de sessão no Netlify/frontend.
 
 ## Banco de dados
-Execute `server/db/schema.sql` no PostgreSQL/Neon antes de iniciar a API. Para inserir as 100 fichas iniciais do catálogo, execute também `server/db/seed-animations.sql`. Os registros são títulos/categorias, não arquivos de arte prontos; as animações finais, miniaturas e trilhas precisam ser enviadas pelo administrador com os direitos de uso.
+No Neon, execute `server/db/schema.sql` uma vez no banco correto antes de iniciar a API. Depois execute `server/db/seed-animations.sql` para inserir as 100 fichas iniciais; o seed evita duplicar títulos/categorias. Não rode o schema em banco com dados importantes sem backup. Os registros são títulos/categorias, não arquivos de arte prontos; as animações finais, miniaturas e trilhas precisam ser enviadas pelo administrador com os direitos de uso.
 
 ## Mercado Pago
 - Configure `MERCADOPAGO_ACCESS_TOKEN` somente no backend.
@@ -70,6 +70,6 @@ Não compartilhe o segredo nem o token de sessão. A ativação é transacional 
 ## Situação real do desenvolvimento
 Na branch `develop` já existem no código: cadastro/login, leitura do catálogo, checkout recorrente de R$ 5,00, webhook HMAC com consulta da cobrança, cancelamento de assinatura, upload assinado para Cloudinary, editor com gravação pelo navegador, página surpresa, compartilhamento por WhatsApp/e-mail, painel inicial de catálogo/assinaturas/pagamentos e ativação protegida do primeiro administrador. O código ainda precisa de execução em ambiente real e validação com Neon, Cloudinary e Mercado Pago configurados.
 
-Ainda não está concluído: testes automatizados aprovados, testes ponta a ponta com cobranças reais/de teste, validação de conversão MP4/GIF nos navegadores-alvo, artes e miniaturas finais dos 100 modelos, trilhas com licença e revisão de segurança/privacidade antes da publicação. Os 100 itens de catálogo são fichas iniciais, não 100 animações artísticas prontas. Não considerar a plataforma pronta até os testes passarem.
+Ainda não está concluído: build e testes executados com sucesso (o executor de Actions ainda não iniciou os jobs neste repositório), testes ponta a ponta com Neon/Cloudinary/Mercado Pago, validação de conversão MP4/GIF nos navegadores-alvo, artes e miniaturas finais dos 100 modelos, trilhas com licença e revisão de segurança/privacidade antes da publicação. Os testes do backend podem ser executados com `npm test -w server`; a verificação de sintaxe com `npm run check -w server`; e a compilação com `npm run build -w client`. Os 100 itens de catálogo são fichas iniciais, não 100 animações artísticas prontas. Não considerar a plataforma pronta até os testes passarem.
 
 Nenhum deploy de produção está autorizado por este repositório.
