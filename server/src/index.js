@@ -97,7 +97,7 @@ app.post('/api/subscriptions/checkout', dbRequired, authenticate, authLimiter, a
     const userResult = await pool.query('SELECT id,email FROM users WHERE id=$1', [req.auth.sub]);
     if (!userResult.rowCount) return res.status(404).json({ error: 'Usuário não encontrado.' });
     const existing = await pool.query(
-      `SELECT id,status,provider_subscription_id FROM subscriptions
+      `SELECT id,status,provider_subscription_id,current_period_end FROM subscriptions
        WHERE user_id=$1 AND provider='mercado_pago'
          AND status IN ('active','pending','cancelled','paused')
          AND (current_period_end IS NULL OR current_period_end > NOW())
