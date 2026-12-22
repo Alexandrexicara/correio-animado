@@ -119,7 +119,10 @@ app.post('/api/subscriptions/checkout', dbRequired, authenticate, authLimiter, a
 app.post('/api/webhooks/mercadopago', async (req, res) => {
   if (!verifyMercadoPagoSignature(req)) return res.status(401).json({ error: 'Assinatura do webhook inválida.' });
   if (!pool || !process.env.MERCADOPAGO_ACCESS_TOKEN) return res.status(503).json({ error: 'Integração indisponível.' });
+  const topic = String(req.query.type || req.query.topic || req.body?.type || '');
+  if (topic && topic !== 'subscription_preapproval') return res.status(200).json({ received: true, ignored: true });
   const subscriptionId = String(req.query['data.id'] || req.body?.data?.id || '');
+  if (!subscriptionId) return res.status(400).json({ error: 'Identificador da assinatura ausente.' });
   try {
     const response = await fetch(`https://api.mercadopago.com/preapproval/${encodeURIComponent(subscriptionId)}`, {
       headers: { Authorization: `Bearer ${process.env.MERCADOPAGO_ACCESS_TOKEN}` }
