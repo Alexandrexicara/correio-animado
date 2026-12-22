@@ -19,6 +19,12 @@ Plataforma para criar cartões personalizados com mensagens, animações e compa
 Frontend: http://localhost:5173  
 API: http://localhost:3333/api/health
 
+
+## Variáveis de ambiente por serviço
+- **Render (API):** `DATABASE_URL`, `SESSION_SECRET` (32+ caracteres aleatórios), `CLIENT_URL` (domínio exato do Netlify), `PUBLIC_APP_URL` (URL pública do Correio Animado), `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `MERCADOPAGO_ACCESS_TOKEN` e `MERCADOPAGO_WEBHOOK_SECRET`.
+- **Netlify (frontend):** `VITE_API_URL` deve apontar para a URL pública do serviço Render, sem barra no final. Em desenvolvimento local, deixe em branco para usar o proxy do Vite.
+- Não coloque Access Token, segredo de webhook, senha do Neon ou segredo de sessão no Netlify/frontend.
+
 ## Banco de dados
 Execute `server/db/schema.sql` no PostgreSQL/Neon antes de iniciar a API. Para inserir as 100 fichas iniciais do catálogo, execute também `server/db/seed-animations.sql`. Os registros são títulos/categorias, não arquivos de arte prontos; as animações finais, miniaturas e trilhas precisam ser enviadas pelo administrador com os direitos de uso.
 
