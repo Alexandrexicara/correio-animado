@@ -145,8 +145,10 @@ app.post('/api/webhooks/mercadopago', async (req, res) => {
       if (!preapprovalResponse.ok) return res.status(502).json({ error: 'Não foi possível confirmar o estado da assinatura.' });
       if (!local.rowCount) return res.status(202).json({ received: true, unmatched: true });
       if (String(preapproval.external_reference) !== String(local.rows[0].user_id)) return res.status(403).json({ error: 'A referência do assinante não confere.' });
-      const paymentStatus = payment.status === 'approved' && preapproval.status === 'authorized' ? 'active'
-        : preapproval.status === 'cancelled' ? 'cancelled'
+      const paymentStatus = preapproval.status === 'cancelled' ? 'cancelled'
+        : preapproval.status === 'paused' ? 'paused'
+        : preapproval.status !== 'authorized' ? 'pending'
+        : payment.status === 'approved' ? 'active'
         : payment.status === 'pending' ? 'pending' : 'past_due';
       await pool.query('UPDATE subscriptions SET status=$1,current_period_end=NULL WHERE id=$2',[paymentStatus,local.rows[0].id]);
       return res.json({ received: true, status: paymentStatus });
