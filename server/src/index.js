@@ -423,6 +423,7 @@ app.get('/api/admin/animations', dbRequired, authenticate, adminOnly, async (_re
 
 app.patch('/api/admin/animations/:id', dbRequired, authenticate, adminOnly, async (req, res, next) => {
   try {
+    if ((req.body.mediaUrl && !isOwnCloudinaryUrl(req.body.mediaUrl)) || (req.body.thumbnailUrl && !isOwnCloudinaryUrl(req.body.thumbnailUrl))) return res.status(400).json({ error: 'Os arquivos do catálogo devem estar no Cloudinary configurado.' });
     const result = await pool.query(
       `UPDATE animations SET
        title=COALESCE($1,title),category=COALESCE($2,category),description=COALESCE($3,description),
