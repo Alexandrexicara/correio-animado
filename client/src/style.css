@@ -18,3 +18,5 @@
 @keyframes gentle-float{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-12px) rotate(2deg)}}@keyframes soft-bob{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7px) scale(1.035)}}@keyframes gift-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.055)}}.preview-emoji{animation:gentle-float 3.2s ease-in-out infinite}.template-art span{animation:soft-bob 3.8s ease-in-out infinite}.gift-open{animation:gift-pulse 2.4s ease-in-out infinite}@media(prefers-reduced-motion:reduce){.preview-emoji,.template-art span,.gift-open{animation:none}}
 
 .form-editor select{display:block;margin-top:7px;padding:10px;border:1px solid #e9dfeb;border-radius:10px;background:#fff;color:#66566d}
+
+.my-cards{display:grid;gap:12px;margin:24px auto;max-width:620px;text-align:left}.my-cards>div{display:grid;gap:8px;padding:14px;background:#fff;border:1px solid #eee4f0;border-radius:12px}.my-cards p{margin:0;color:#786d80}.my-cards a{color:#8b438c;text-decoration:underline;font-size:13px}
