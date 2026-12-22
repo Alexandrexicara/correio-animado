@@ -186,7 +186,7 @@ app.post('/api/webhooks/mercadopago', async (req, res) => {
     if (String(subscription.external_reference) !== String(local.rows[0].user_id)) {
       return res.status(403).json({ error: 'A referência do assinante não confere.' });
     }
-    const status = subscription.status === 'authorized' ? 'active' : subscription.status === 'cancelled' ? 'cancelled' : subscription.status;
+    const status = subscription.status === 'authorized' ? 'pending' : subscription.status === 'cancelled' ? 'cancelled' : subscription.status;
     await pool.query(
       'UPDATE subscriptions SET status=$1,current_period_end=NULL WHERE id=$2',
       [status, local.rows[0].id]
