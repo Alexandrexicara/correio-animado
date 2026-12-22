@@ -20,6 +20,9 @@ Frontend: http://localhost:5173
 API: http://localhost:3333/api/health
 
 
+## Frontend Netlify
+O arquivo `netlify.toml` configura a pasta `client`, comando `npm run build` e publicação de `dist`. No painel do Netlify, defina `VITE_API_URL` com a URL HTTPS do serviço de API no Render antes do build.
+
 ## Variáveis de ambiente por serviço
 - **Render (API):** `DATABASE_URL`, `SESSION_SECRET` (32+ caracteres aleatórios), `CLIENT_URL` (domínio exato do Netlify), `PUBLIC_APP_URL` (URL pública do Correio Animado), `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `MERCADOPAGO_ACCESS_TOKEN` e `MERCADOPAGO_WEBHOOK_SECRET`.
 - **Netlify (frontend):** `VITE_API_URL` deve apontar para a URL pública do serviço Render, sem barra no final. Em desenvolvimento local, deixe em branco para usar o proxy do Vite.
