@@ -137,7 +137,7 @@ app.post('/api/webhooks/mercadopago', async (req, res) => {
       return res.status(403).json({ error: 'A referência do assinante não confere.' });
     }
     const status = subscription.status === 'authorized' ? 'active' : subscription.status === 'cancelled' ? 'cancelled' : subscription.status;
-    const periodEnd = subscription.next_payment_date || null;
+    const periodEnd = null;
     await pool.query(
       'UPDATE subscriptions SET status=$1,current_period_end=$2 WHERE id=$3',
       [status, periodEnd, local.rows[0].id]
@@ -201,6 +201,18 @@ app.get('/api/me', dbRequired, authenticate, async (req, res, next) => {
     );
     if (!result.rowCount) return res.status(404).json({ error: 'Usuário não encontrado.' });
     res.json({ user: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+app.get('/api/subscriptions/me', dbRequired, authenticate, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT s.status,s.current_period_end,s.created_at,p.name AS plan_name,p.price_cents
+       FROM subscriptions s JOIN plans p ON p.id=s.plan_id
+       WHERE s.user_id=$1 ORDER BY s.created_at DESC LIMIT 1`,
+      [req.auth.sub]
+    );
+    res.json({ subscription: result.rows[0] || { status: 'inactive' } });
   } catch (error) { next(error); }
 });
 
