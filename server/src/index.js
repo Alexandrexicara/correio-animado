@@ -31,7 +31,7 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET
 });
 
-const publicAppUrl = () => String(process.env.PUBLIC_APP_URL || process.env.CLIENT_URL || '').replace(/\\/+$/, '');
+const publicAppUrl = () => String(process.env.PUBLIC_APP_URL || process.env.CLIENT_URL || '').replace(/\/+$/, '');
 
 const isOwnCloudinaryUrl = value => {
   try {
