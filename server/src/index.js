@@ -120,11 +120,34 @@ app.post('/api/webhooks/mercadopago', async (req, res) => {
   if (!verifyMercadoPagoSignature(req)) return res.status(401).json({ error: 'Assinatura do webhook inválida.' });
   if (!pool || !process.env.MERCADOPAGO_ACCESS_TOKEN) return res.status(503).json({ error: 'Integração indisponível.' });
   const topic = String(req.query.type || req.query.topic || req.body?.type || '');
-  if (topic && topic !== 'subscription_preapproval') return res.status(200).json({ received: true, ignored: true });
-  const subscriptionId = String(req.query['data.id'] || req.body?.data?.id || '');
-  if (!subscriptionId) return res.status(400).json({ error: 'Identificador da assinatura ausente.' });
+  if (topic && !['subscription_preapproval','subscription_authorized_payment'].includes(topic)) return res.status(200).json({ received: true, ignored: true });
+  const resourceId = String(req.query['data.id'] || req.body?.data?.id || '');
+  if (!resourceId) return res.status(400).json({ error: 'Identificador do recurso ausente.' });
   try {
-    const response = await fetch(`https://api.mercadopago.com/preapproval/${encodeURIComponent(subscriptionId)}`, {
+    if (topic === 'subscription_authorized_payment') {
+      const paymentResponse = await fetch(`https://api.mercadopago.com/authorized_payments/${encodeURIComponent(resourceId)}`, {
+        headers: { Authorization: `Bearer ${process.env.MERCADOPAGO_ACCESS_TOKEN}` }
+      });
+      const payment = await paymentResponse.json();
+      if (!paymentResponse.ok) return res.status(502).json({ error: 'Não foi possível confirmar a cobrança da assinatura.' });
+      if (!payment.preapproval_id) return res.status(202).json({ received: true, unmatched: true });
+      const [local, preapprovalResponse] = await Promise.all([
+        pool.query('SELECT id,user_id FROM subscriptions WHERE provider_subscription_id=$1',[String(payment.preapproval_id)]),
+        fetch(`https://api.mercadopago.com/preapproval/${encodeURIComponent(payment.preapproval_id)}`, {
+          headers: { Authorization: `Bearer ${process.env.MERCADOPAGO_ACCESS_TOKEN}` }
+        })
+      ]);
+      const preapproval = await preapprovalResponse.json();
+      if (!preapprovalResponse.ok) return res.status(502).json({ error: 'Não foi possível confirmar o estado da assinatura.' });
+      if (!local.rowCount) return res.status(202).json({ received: true, unmatched: true });
+      if (String(preapproval.external_reference) !== String(local.rows[0].user_id)) return res.status(403).json({ error: 'A referência do assinante não confere.' });
+      const paymentStatus = payment.status === 'approved' && preapproval.status === 'authorized' ? 'active'
+        : preapproval.status === 'cancelled' ? 'cancelled'
+        : payment.status === 'pending' ? 'pending' : 'past_due';
+      await pool.query('UPDATE subscriptions SET status=$1,current_period_end=NULL WHERE id=$2',[paymentStatus,local.rows[0].id]);
+      return res.json({ received: true, status: paymentStatus });
+    }
+    const response = await fetch(`https://api.mercadopago.com/preapproval/${encodeURIComponent(resourceId)}`, {
       headers: { Authorization: `Bearer ${process.env.MERCADOPAGO_ACCESS_TOKEN}` }
     });
     const subscription = await response.json();
@@ -140,10 +163,9 @@ app.post('/api/webhooks/mercadopago', async (req, res) => {
       return res.status(403).json({ error: 'A referência do assinante não confere.' });
     }
     const status = subscription.status === 'authorized' ? 'active' : subscription.status === 'cancelled' ? 'cancelled' : subscription.status;
-    const periodEnd = null;
     await pool.query(
-      'UPDATE subscriptions SET status=$1,current_period_end=$2 WHERE id=$3',
-      [status, periodEnd, local.rows[0].id]
+      'UPDATE subscriptions SET status=$1,current_period_end=NULL WHERE id=$2',
+      [status, local.rows[0].id]
     );
     res.json({ received: true, status });
   } catch (error) {
