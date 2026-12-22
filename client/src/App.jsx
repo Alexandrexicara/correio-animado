@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Heart, Search, Sparkles, Gift, Music2, Download, Link2, Play, Plus, LogIn, LogOut } from 'lucide-react';
 
-const categories = ['Todos','Amor','Flores','Animais fofos','Aniversário','Amizade','Bom dia','Saudade'];
+const categories = ['Todos','Amor','Flores','Animais fofos','Aniversário','Amizade','Bom dia','Boa tarde','Boa noite','Saudade','Agradecimento'];
 const samples = [
   {id:'sample-1',title:'Buquê de rosas',category:'Flores',emoji:'💐',color:'#ffe4ed'},
   {id:'sample-2',title:'Ursinho apaixonado',category:'Amor',emoji:'🧸',color:'#fce8d8'},
