@@ -184,7 +184,7 @@ app.post('/api/webhooks/mercadopago', async (req, res) => {
         : approvedCharge ? 'active'
         : payment.payment?.status === 'pending' || payment.payment?.status === 'in_process' ? 'pending'
         : 'past_due';
-      await pool.query("UPDATE subscriptions SET status=$1,current_period_end=CASE WHEN $1='active' THEN COALESCE($2,NOW()+INTERVAL '32 days') WHEN $1 IN ('cancelled','paused') THEN current_period_end ELSE NULL END WHERE id=$3",[paymentStatus,preapproval.next_payment_date || null,local.rows[0].id]);
+      await pool.query("UPDATE subscriptions SET status=$1,current_period_end=CASE WHEN $1='active' THEN COALESCE($2,NOW()+INTERVAL '32 days') WHEN $1 IN ('cancelled','paused') THEN GREATEST(COALESCE(current_period_end,'-infinity'::timestamptz),COALESCE($2,NOW()+INTERVAL '32 days')) ELSE NULL END WHERE id=$3",[paymentStatus,preapproval.next_payment_date || null,local.rows[0].id]);
       await recordMercadoPagoEvent(req,topic,resourceId,{payment_status:payment.payment?.status,charge_status:payment.status,preapproval_id:payment.preapproval_id,amount:payment.transaction_amount,currency:payment.currency_id,status:paymentStatus});
       return res.json({ received: true, status: paymentStatus });
     }
