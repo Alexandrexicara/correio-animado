@@ -269,7 +269,17 @@ app.get('/api/health', async (_req, res) => {
     try { await pool.query('SELECT 1'); database = 'connected'; }
     catch { database = 'error'; }
   }
-  res.json({ status: 'ok', service: 'correio-animado-api', database });
+  res.json({
+    status: 'ok',
+    service: 'correio-animado-api',
+    database,
+    integrations: {
+      cloudinary: Boolean(process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET),
+      mercadoPago: Boolean(process.env.MERCADOPAGO_ACCESS_TOKEN),
+      webhook: Boolean(process.env.MERCADOPAGO_WEBHOOK_SECRET),
+      publicUrl: Boolean(process.env.PUBLIC_APP_URL)
+    }
+  });
 });
 
 app.post('/api/auth/register', authLimiter, dbRequired, async (req, res, next) => {
