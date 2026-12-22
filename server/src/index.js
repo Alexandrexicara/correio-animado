@@ -203,14 +203,19 @@ app.post('/api/webhooks/mercadopago', async (req, res) => {
     const allowedStatuses = new Set(['authorized', 'pending', 'paused', 'cancelled']);
     if (!allowedStatuses.has(subscription.status)) return res.status(202).json({ received: true, ignored: true });
     const local = await pool.query(
-      'SELECT id,user_id FROM subscriptions WHERE provider_subscription_id=$1',
+      'SELECT id,user_id,status FROM subscriptions WHERE provider_subscription_id=$1',
       [String(subscription.id)]
     );
     if (!local.rowCount) return res.status(202).json({ received: true, unmatched: true });
     if (String(subscription.external_reference) !== String(local.rows[0].user_id)) {
       return res.status(403).json({ error: 'A referência do assinante não confere.' });
     }
-    const status = subscription.status === 'authorized' ? 'pending' : subscription.status === 'cancelled' ? 'cancelled' : subscription.status;
+    // An "authorized" contract status does not prove that a recurring charge was paid.
+    // Keep an already-active entitlement during routine authorization updates; new or
+    // reactivated subscriptions remain pending until an approved charge webhook arrives.
+    const status = subscription.status === 'authorized'
+      ? (local.rows[0].status === 'active' ? 'active' : 'pending')
+      : subscription.status === 'cancelled' ? 'cancelled' : subscription.status;
     await pool.query(
       'UPDATE subscriptions SET status=$1,current_period_end=NULL WHERE id=$2',
       [status, local.rows[0].id]
