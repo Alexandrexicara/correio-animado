@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS cards (
 
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS uploaded_media_url TEXT;
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS uploaded_media_type VARCHAR(20);
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS uploaded_audio_url TEXT;
 
 CREATE TABLE IF NOT EXISTS media_assets (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
