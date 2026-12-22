@@ -24,6 +24,7 @@ async function api(path, options = {}) {
   if (!response.ok) throw new Error(data.error || 'Não foi possível concluir a solicitação.');
   return data;
 }
+function cloudinaryTransform(url,transform){return typeof url==='string'?url.replace('/upload/','/upload/'+transform+'/'):'';}
 function SurprisePage() {
   const [card,setCard] = useState(null), [opened,setOpened] = useState(false), [error,setError] = useState('');
   useEffect(() => {
@@ -35,7 +36,7 @@ function SurprisePage() {
       <div className="eyebrow">UMA MENSAGEM ESPECIAL</div>
       <button className="gift-open" onClick={()=>setOpened(true)} aria-label="Abrir presente">{opened ? '💖' : '🎁'}</button>
       <h1>{opened ? (card.recipient_name || 'Para você') : 'Você recebeu um presente!'}</h1>
-      {opened ? <><p className="surprise-message">{card.message}</p><p>Com carinho, {card.sender_name || 'alguém especial'} ♥</p>{card.uploaded_media_type==='video'&&card.uploaded_media_url&&<video controls playsInline src={card.uploaded_media_url}/>} {card.uploaded_media_type==='image'&&card.uploaded_media_url&&<img src={card.uploaded_media_url} alt="Imagem da surpresa"/>} {card.rendered_mp4_url && <video controls playsInline src={card.rendered_mp4_url}/>} </> : <p>Toque no presente para revelar sua mensagem.</p>}
+      {opened ? <><p className="surprise-message">{card.message}</p><p>Com carinho, {card.sender_name || 'alguém especial'} ♥</p><p className="surprise-cta">Também crie sua surpresa em <a href={window.location.origin}>{window.location.host}</a></p>{card.uploaded_media_type==='video'&&card.uploaded_media_url&&<><video controls playsInline src={card.uploaded_media_url}/><div className="download-options"><a className="secondary" href={cloudinaryTransform(card.uploaded_media_url,'f_mp4')} target="_blank" rel="noreferrer">Abrir / baixar MP4</a><a className="secondary" href={cloudinaryTransform(card.uploaded_media_url,'f_gif')} target="_blank" rel="noreferrer">Abrir GIF animado</a></div></>} {card.uploaded_media_type==='image'&&card.uploaded_media_url&&<img src={card.uploaded_media_url} alt="Imagem da surpresa"/>} {card.rendered_mp4_url && <video controls playsInline src={card.rendered_mp4_url}/>} </> : <p>Toque no presente para revelar sua mensagem.</p>}
     </>}
   </div></main>;
 }
