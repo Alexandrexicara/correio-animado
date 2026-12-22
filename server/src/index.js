@@ -88,6 +88,24 @@ app.post('/api/subscriptions/checkout', dbRequired, authenticate, authLimiter, a
     }
     const userResult = await pool.query('SELECT id,email FROM users WHERE id=$1', [req.auth.sub]);
     if (!userResult.rowCount) return res.status(404).json({ error: 'Usuário não encontrado.' });
+    const existing = await pool.query(
+      `SELECT id,status,provider_subscription_id FROM subscriptions
+       WHERE user_id=$1 AND provider='mercado_pago' AND status IN ('active','pending')
+       ORDER BY created_at DESC LIMIT 1`,
+      [userResult.rows[0].id]
+    );
+    if (existing.rowCount && existing.rows[0].status === 'active') {
+      return res.status(409).json({ error: 'Sua assinatura já está ativa.' });
+    }
+    if (existing.rowCount && existing.rows[0].provider_subscription_id) {
+      const pendingResponse = await fetch(`https://api.mercadopago.com/preapproval/${encodeURIComponent(existing.rows[0].provider_subscription_id)}`, {
+        headers: { Authorization: `Bearer ${process.env.MERCADOPAGO_ACCESS_TOKEN}` }
+      });
+      const pendingData = await pendingResponse.json();
+      if (pendingResponse.ok && pendingData.status === 'pending' && pendingData.init_point) {
+        return res.json({ checkoutUrl: pendingData.init_point, subscriptionId: pendingData.id, status: pendingData.status });
+      }
+    }
     const planResult = await pool.query('SELECT id,price_cents FROM plans WHERE active=TRUE ORDER BY created_at DESC LIMIT 1');
     if (!planResult.rowCount || Number(planResult.rows[0].price_cents) !== 500) {
       return res.status(409).json({ error: 'O plano mensal de R$ 5,00 não está disponível.' });
