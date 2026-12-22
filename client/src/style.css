@@ -20,3 +20,5 @@
 .form-editor select{display:block;margin-top:7px;padding:10px;border:1px solid #e9dfeb;border-radius:10px;background:#fff;color:#66566d}
 
 .my-cards{display:grid;gap:12px;margin:24px auto;max-width:620px;text-align:left}.my-cards>div{display:grid;gap:8px;padding:14px;background:#fff;border:1px solid #eee4f0;border-radius:12px}.my-cards p{margin:0;color:#786d80}.my-cards a{color:#8b438c;text-decoration:underline;font-size:13px}
+
+.password-field{position:relative;display:flex;align-items:center}.password-field input{width:100%;padding-right:48px}.password-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:8px;background:transparent;color:#72527c;cursor:pointer}.password-toggle:hover{background:#f6edf8}
