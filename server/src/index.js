@@ -286,13 +286,13 @@ app.post('/api/cards', dbRequired, authenticate, activeSubscriber, async (req, r
     const message = String(req.body.message || '').trim();
     const animationId = req.body.animationId || null;
     const mediaUrl = req.body.mediaUrl || null;
-    const mediaType = req.body.mediaType === 'video' ? 'video' : req.body.mediaType === 'image' ? 'image' : null;
+    const mediaType = ['video','image','audio'].includes(req.body.mediaType) ? req.body.mediaType : null;
     if (mediaUrl && (!/^https:\/\/res\.cloudinary\.com\//i.test(mediaUrl) || !mediaType)) return res.status(400).json({ error: 'Mídia inválida. Envie uma imagem ou vídeo pelo upload da plataforma.' });
     if (!message || message.length > 3000) return res.status(400).json({ error: 'A mensagem deve ter entre 1 e 3000 caracteres.' });
     const token = crypto.randomUUID();
     const result = await pool.query(
-      'INSERT INTO cards(user_id,animation_id,recipient_name,sender_name,message,settings,share_token,uploaded_media_url,uploaded_media_type) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id,share_token,created_at',
-      [req.auth.sub, animationId, recipient, sender, message, JSON.stringify(req.body.settings || {}), token, mediaUrl, mediaType]
+      'INSERT INTO cards(user_id,animation_id,recipient_name,sender_name,message,settings,share_token,uploaded_media_url,uploaded_media_type,uploaded_audio_url) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id,share_token,created_at',
+      [req.auth.sub, animationId, recipient, sender, message, JSON.stringify(req.body.settings || {}), token, mediaType === 'audio' ? null : mediaUrl, mediaType, mediaType === 'audio' ? mediaUrl : null]
     );
     res.status(201).json({ card: result.rows[0], shareUrl: `${process.env.PUBLIC_APP_URL || process.env.CLIENT_URL || ''}/surpresa/${token}` });
   } catch (error) { next(error); }
@@ -301,7 +301,7 @@ app.post('/api/cards', dbRequired, authenticate, activeSubscriber, async (req, r
 app.get('/api/cards/shared/:token', dbRequired, async (req, res, next) => {
   try {
     const result = await pool.query(
-      'SELECT c.recipient_name,c.sender_name,c.message,c.settings,c.rendered_mp4_url,c.rendered_gif_url,c.uploaded_media_url,c.uploaded_media_type,a.title AS animation_title,a.media_url,a.thumbnail_url FROM cards c LEFT JOIN animations a ON a.id=c.animation_id WHERE c.share_token=$1',
+      'SELECT c.recipient_name,c.sender_name,c.message,c.settings,c.rendered_mp4_url,c.rendered_gif_url,c.uploaded_media_url,c.uploaded_media_type,c.uploaded_audio_url,a.title AS animation_title,a.media_url,a.thumbnail_url FROM cards c LEFT JOIN animations a ON a.id=c.animation_id WHERE c.share_token=$1',
       [req.params.token]
     );
     if (!result.rowCount) return res.status(404).json({ error: 'Surpresa não encontrada.' });
