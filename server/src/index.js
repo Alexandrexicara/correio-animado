@@ -229,6 +229,28 @@ app.get('/api/me', dbRequired, authenticate, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+app.post('/api/subscriptions/cancel', dbRequired, authenticate, async (req, res, next) => {
+  try {
+    if (!process.env.MERCADOPAGO_ACCESS_TOKEN) return res.status(503).json({ error: 'Mercado Pago ainda não está configurado.' });
+    const local = await pool.query(
+      `SELECT id,provider_subscription_id FROM subscriptions
+       WHERE user_id=$1 AND provider='mercado_pago' AND status IN ('active','authorized','pending','paused')
+       ORDER BY created_at DESC LIMIT 1`,
+      [req.auth.sub]
+    );
+    if (!local.rowCount || !local.rows[0].provider_subscription_id) return res.status(404).json({ error: 'Nenhuma assinatura cancelável foi encontrada.' });
+    const response = await fetch(`https://api.mercadopago.com/preapproval/${encodeURIComponent(local.rows[0].provider_subscription_id)}`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${process.env.MERCADOPAGO_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'cancelled' })
+    });
+    const data = await response.json();
+    if (!response.ok || data.status !== 'cancelled') return res.status(502).json({ error: 'O Mercado Pago não confirmou o cancelamento.' });
+    await pool.query("UPDATE subscriptions SET status='cancelled' WHERE id=$1",[local.rows[0].id]);
+    res.json({ cancelled: true, status: 'cancelled' });
+  } catch (error) { next(error); }
+});
+
 app.get('/api/subscriptions/me', dbRequired, authenticate, async (req, res, next) => {
   try {
     const result = await pool.query(
