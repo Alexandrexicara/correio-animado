@@ -93,6 +93,8 @@ export default function App(){
    if(typeof MediaRecorder==='undefined'){setNotice('Este navegador não oferece gravação de vídeo. Use um navegador atualizado.');return;}
    const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1920;
    const ctx=canvas.getContext('2d');if(!ctx){setNotice('Não foi possível iniciar o renderizador.');return;}
+   let artwork=null;const artworkUrl=uploadedMedia?.type==='image'?uploadedMedia.url:selected.thumbnail_url||(selected.media_type==='image'?selected.media_url:null);
+   if(artworkUrl){artwork=new Image();artwork.crossOrigin='anonymous';await new Promise(resolve=>{artwork.onload=resolve;artwork.onerror=resolve;artwork.src=artworkUrl;});if(!artwork.complete||!artwork.naturalWidth)artwork=null;}
    const stream=canvas.captureStream(30);
    let audioElement=null,audioContext=null;
    if(uploadedAudio&&window.AudioContext){
@@ -114,7 +116,7 @@ export default function App(){
      const elapsed=now-started;const progress=Math.min(elapsed/7000,1);
      const gradient=ctx.createLinearGradient(0,0,1080,1920);gradient.addColorStop(0,'#faeefa');gradient.addColorStop(1,'#ffe7ef');ctx.fillStyle=gradient;ctx.fillRect(0,0,1080,1920);
      ctx.textAlign='center';ctx.fillStyle='#c45a92';ctx.font='bold 38px Arial';ctx.fillText('CORREIO ANIMADO',540,170);
-     const bob=Math.sin(elapsed/360)*22;ctx.font='220px Arial';ctx.fillText(selected.emoji||'💌',540,530+bob);
+     const bob=Math.sin(elapsed/360)*22;if(artwork){ctx.save();ctx.translate(540,420+bob);ctx.beginPath();ctx.arc(0,0,205,0,Math.PI*2);ctx.clip();ctx.drawImage(artwork,-205,-205,410,410);ctx.restore();}else{ctx.font='220px Arial';ctx.fillText(selected.emoji||'💌',540,530+bob);}
      ctx.fillStyle=fontColor;ctx.font='bold 66px Georgia';ctx.fillText(to||'Alguém especial',540,720);
      ctx.font='42px Arial';ctx.fillStyle='#53365f';
      const words=message.split(/\s+/);let line='',lines=[],maxWidth=850;
