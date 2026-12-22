@@ -115,24 +115,26 @@ export default function App(){
  async function renderAnimatedCard(){
    if(!user||subscription.status!=='active'){setNotice('Entre e ative sua assinatura antes de renderizar.');return;}
    if(typeof MediaRecorder==='undefined'){setNotice('Este navegador não oferece gravação de vídeo. Use um navegador atualizado.');return;}
-   const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1920;
+   const canvas=document.createElement('canvas');canvas.width=720;canvas.height=1280;
    const ctx=canvas.getContext('2d');if(!ctx){setNotice('Não foi possível iniciar o renderizador.');return;}
+   ctx.scale(2/3,2/3);
    let artwork=null;const artworkUrl=uploadedMedia?.type==='image'?uploadedMedia.url:selected.thumbnail_url||(selected.media_type==='image'?selected.media_url:null);
    if(artworkUrl){artwork=new Image();artwork.crossOrigin='anonymous';await new Promise(resolve=>{artwork.onload=resolve;artwork.onerror=resolve;artwork.src=artworkUrl;});if(!artwork.complete||!artwork.naturalWidth)artwork=null;}
    const stream=canvas.captureStream(30);
    let audioElement=null,audioContext=null;
-   if(uploadedAudio&&window.AudioContext){
+   const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+   if(uploadedAudio&&AudioContextClass){
      try{
-       audioContext=new AudioContext();await audioContext.resume();
+       audioContext=new AudioContextClass();await audioContext.resume();
        audioElement=new Audio();audioElement.crossOrigin='anonymous';audioElement.src=uploadedAudio.url;
        const source=audioContext.createMediaElementSource(audioElement);const destination=audioContext.createMediaStreamDestination();
        source.connect(destination);source.connect(audioContext.destination);await audioElement.play();
        destination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
      }catch(error){setNotice('O vídeo será gerado sem música neste navegador. A música continuará no link surpresa.');}
    }
-   const mime=['video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
+   const mime=typeof MediaRecorder.isTypeSupported==='function'?['video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(type=>MediaRecorder.isTypeSupported(type)):'video/webm';
    if(!mime){setNotice('Este navegador não oferece um formato de vídeo compatível.');return;}
-   const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5000000});
+   const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:3500000});
    const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
    recorder.onstop=()=>{audioElement?.pause();audioContext?.close();stream.getTracks().forEach(track=>track.stop());const blob=new Blob(chunks,{type:mime});const ext=mime.includes('mp4')?'mp4':'webm';const file=new File([blob],'correio-animado.'+ext,{type:mime});uploadMedia(file);};
    const totalDuration=duration*1000;const started=performance.now();setBusy(true);setNotice('Renderizando seu cartão animado…');
