@@ -223,6 +223,47 @@ app.post('/api/webhooks/mercadopago', async (req, res) => {
   }
 });
 
+app.post('/api/admin/bootstrap', dbRequired, authLimiter, async (req, res, next) => {
+  const configuredEmail = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+  const bootstrapToken = String(process.env.ADMIN_BOOTSTRAP_TOKEN || '');
+  const suppliedToken = String(req.headers['x-admin-bootstrap-token'] || '');
+  if (!configuredEmail || bootstrapToken.length < 32 || suppliedToken.length !== bootstrapToken.length) {
+    return res.status(404).json({ error: 'Ativação inicial indisponível.' });
+  }
+  const expected = Buffer.from(bootstrapToken);
+  const received = Buffer.from(suppliedToken);
+  if (!crypto.timingSafeEqual(expected, received)) {
+    return res.status(403).json({ error: 'Código de ativação inválido.' });
+  }
+  const email = String(req.body.email || '').trim().toLowerCase();
+  if (email !== configuredEmail) return res.status(403).json({ error: 'Este e-mail não está autorizado para a ativação inicial.' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('correio-animado-first-admin'))");
+    const admins = await client.query("SELECT 1 FROM users WHERE role='admin' LIMIT 1");
+    if (admins.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'O administrador inicial já foi ativado.' });
+    }
+    const promoted = await client.query(
+      "UPDATE users SET role='admin' WHERE email=$1 RETURNING id,name,email,role,created_at",
+      [configuredEmail]
+    );
+    if (!promoted.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Crie primeiro uma conta normal com o e-mail autorizado e tente novamente.' });
+    }
+    await client.query('COMMIT');
+    return res.json({ user: promoted.rows[0], token: signToken(promoted.rows[0]), message: 'Administrador inicial ativado. Remova ADMIN_BOOTSTRAP_TOKEN das variáveis do servidor.' });
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    return next(error);
+  } finally {
+    client.release();
+  }
+});
+
 app.get('/api/health', async (_req, res) => {
   let database = 'not_configured';
   if (pool) {
