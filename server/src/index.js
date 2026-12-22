@@ -442,10 +442,13 @@ app.post('/api/admin/animations', dbRequired, authenticate, adminOnly, async (re
   try {
     const title = String(req.body.title || '').trim();
     const category = String(req.body.category || '').trim();
+    const mediaUrl = req.body.mediaUrl || null;
+    const thumbnailUrl = req.body.thumbnailUrl || null;
+    if ((mediaUrl && !isOwnCloudinaryUrl(mediaUrl)) || (thumbnailUrl && !isOwnCloudinaryUrl(thumbnailUrl))) return res.status(400).json({ error: 'Os arquivos do catálogo devem estar no Cloudinary configurado.' });
     if (!title || !category) return res.status(400).json({ error: 'Título e categoria são obrigatórios.' });
     const result = await pool.query(
       'INSERT INTO animations(title,category,description,media_url,thumbnail_url,media_type,premium) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *',
-      [title.slice(0,140),category.slice(0,80),String(req.body.description || '').slice(0,1000),req.body.mediaUrl || null,req.body.thumbnailUrl || null,req.body.mediaType || 'animation',Boolean(req.body.premium)]
+      [title.slice(0,140),category.slice(0,80),String(req.body.description || '').slice(0,1000),mediaUrl,thumbnailUrl,req.body.mediaType || 'animation',Boolean(req.body.premium)]
     );
     res.status(201).json({ animation: result.rows[0] });
   } catch (error) { next(error); }
