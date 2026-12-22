@@ -1,4 +1,5 @@
 import 'dotenv/config';\nimport crypto from 'node:crypto';
+import { verifyWebhookSignature } from './security/mercadopago.js';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -83,23 +84,7 @@ const recordMercadoPagoEvent = async (req, topic, resourceId, details) => {
   );
 };
 
-const verifyMercadoPagoSignature = (req) => {
-  const secret = process.env.MERCADOPAGO_WEBHOOK_SECRET;
-  const signature = req.headers['x-signature'];
-  const requestId = req.headers['x-request-id'];
-  const dataId = String(req.query['data.id'] || req.body?.data?.id || '').toLowerCase();
-  if (!secret || !signature || !requestId || !dataId) return false;
-  const parts = Object.fromEntries(String(signature).split(',').map(part => {
-    const [key, ...value] = part.trim().split('=');
-    return [key, value.join('=')];
-  }));
-  if (!parts.ts || !parts.v1) return false;
-  const manifest = `id:${dataId};request-id:${requestId};ts:${parts.ts};`;
-  const expected = crypto.createHmac('sha256', secret).update(manifest).digest('hex');
-  const received = Buffer.from(parts.v1, 'hex');
-  const calculated = Buffer.from(expected, 'hex');
-  return received.length === calculated.length && crypto.timingSafeEqual(received, calculated);
-};
+const verifyMercadoPagoSignature = (req) => verifyWebhookSignature(req, process.env.MERCADOPAGO_WEBHOOK_SECRET);
 
 app.post('/api/subscriptions/checkout', dbRequired, authenticate, authLimiter, async (req, res, next) => {
   try {
